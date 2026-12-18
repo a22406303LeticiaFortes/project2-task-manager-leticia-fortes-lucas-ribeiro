@@ -1,0 +1,207 @@
+// ============================================================================
+// screens/detail_screen.dart — DETALHE DE UMA TAREFA
+// Mostra todos os campos e permite: editar, apagar e marcar como
+// concluída/pendente.
+// ============================================================================
+
+import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart'; // Para FirebaseException
+import 'package:provider/provider.dart';
+
+import '../models/task.dart';
+import '../providers/task_provider.dart';
+import '../widgets/custom_widgets.dart';
+import 'add_edit_screen.dart';
+
+// Stateful porque o ecrã tem de se atualizar depois de editar ou de
+// mudar o estado da tarefa.
+class DetailScreen extends StatefulWidget {
+  final Task task;
+
+  const DetailScreen({super.key, required this.task});
+
+  @override
+  State<DetailScreen> createState() => _DetailScreenState();
+}
+
+class _DetailScreenState extends State<DetailScreen> {
+  // Cópia LOCAL da tarefa. widget.task é final (não pode mudar), por isso
+  // guardamos uma cópia em _task que podemos substituir com setState.
+  late Task _task;
+
+  @override
+  void initState() {
+    super.initState();
+    _task = widget.task;
+  }
+
+  // ---------- Editar ----------
+  Future<void> _edit() async {
+    // Abre o formulário em modo editar e ESPERA pelo resultado.
+    // O AddEditScreen faz Navigator.pop(context, task) ao gravar.
+    final updatedTask = await Navigator.push<Task>(
+      context,
+      MaterialPageRoute(builder: (context) => AddEditScreen(task: _task)),
+    );
+    // Se gravou (não cancelou), atualiza o ecrã com os novos dados
+    if (updatedTask != null) {
+      setState(() => _task = updatedTask);
+    }
+  }
+
+  // ---------- Apagar ----------
+  Future<void> _delete() async {
+    // Ação irreversível -> pede SEMPRE confirmação (botão vermelho)
+    final confirmed = await showConfirmDialog(
+      context,
+      title: 'Delete task?',
+      message: 'This action cannot be undone.',
+      confirmText: 'Delete',
+      confirmColor: Colors.red,
+    );
+    if (!confirmed || !mounted) return;
+
+    try {
+      final synced = await context.read<TaskProvider>().deleteTask(_task.id);
+      if (!mounted) return; // O ecrã pode ter fechado durante o await
+      if (synced) {
+        showSuccessSnackBar(context, 'Task deleted.');
+      } else {
+        showOfflineSnackBar(context); // Apagada só no dispositivo, por agora
+      }
+      // Volta à lista (a tarefa já não existe, não faz sentido ficar aqui)
+      Navigator.pop(context);
+    } on FirebaseException catch (e) {
+      if (!mounted) return;
+      showErrorDialog(context, 'Failed to delete task: ${e.message}');
+    } catch (e) {
+      if (!mounted) return;
+      showErrorDialog(context, 'An unexpected error occurred');
+    }
+  }
+
+  // ---------- Concluída / Pendente ----------
+  Future<void> _toggleComplete() async {
+    try {
+      await context.read<TaskProvider>().toggleComplete(_task);
+      // Como a Task é IMUTÁVEL, criamos um objeto novo igual ao anterior
+      // mas com isCompleted invertido, e atualizamos o ecrã.
+      // (A lista atualiza-se sozinha através da stream do Firestore.)
+      setState(() {
+        _task = Task(
+          id: _task.id,
+          title: _task.title,
+          description: _task.description,
+          dueDate: _task.dueDate,
+          priority: _task.priority,
+          category: _task.category,
+          isCompleted: !_task.isCompleted,
+          createdAt: _task.createdAt,
+        );
+      });
+    } on FirebaseException catch (e) {
+      if (!mounted) return;
+      showErrorDialog(context, 'Failed to update task: ${e.message}');
+    } catch (e) {
+      if (!mounted) return;
+      showErrorDialog(context, 'An unexpected error occurred');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('Task Details'),
+        actions: [
+          IconButton(icon: Icon(Icons.edit), onPressed: _edit),
+          IconButton(icon: Icon(Icons.delete), onPressed: _delete),
+        ],
+      ),
+      body: SingleChildScrollView(
+        padding: EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // ---------- Título + estado + prioridade ----------
+            Text(
+              _task.title,
+              style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+            ),
+            SizedBox(height: 8),
+            Row(
+              children: [
+                Icon(
+                  _task.isCompleted ? Icons.check_circle : Icons.pending,
+                  color: _task.isCompleted ? Colors.green : Colors.orange,
+                ),
+                SizedBox(width: 6),
+                Text(_task.isCompleted ? 'Completed' : 'Pending'),
+                SizedBox(width: 12),
+                PriorityChip(priority: _task.priority),
+              ],
+            ),
+            Divider(height: 32),
+
+            // ---------- Descrição ----------
+            Text(
+              'Description',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
+            SizedBox(height: 8),
+            Text(
+              _task.description,
+              style: TextStyle(fontSize: 16, height: 1.4),
+            ),
+            Divider(height: 32),
+
+            // ---------- Outras informações ----------
+            // Usa o método auxiliar _buildInfoRow para não repetir layout
+            _buildInfoRow(
+              Icons.calendar_today,
+              'Due date',
+              formatDate(_task.dueDate),
+            ),
+            _buildInfoRow(Icons.folder, 'Category', _task.category),
+            _buildInfoRow(
+              Icons.access_time,
+              'Created',
+              formatDate(_task.createdAt),
+            ),
+            SizedBox(height: 24),
+
+            // ---------- Botão concluir / reabrir ----------
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: _toggleComplete,
+                icon: Icon(_task.isCompleted ? Icons.undo : Icons.check),
+                label: Text(
+                  _task.isCompleted ? 'Mark as Pending' : 'Mark as Completed',
+                ),
+                style: ElevatedButton.styleFrom(
+                  padding: EdgeInsets.symmetric(vertical: 16),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // Linha "ícone + etiqueta: valor" reutilizada para data, categoria e criação
+  Widget _buildInfoRow(IconData icon, String label, String value) {
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          Icon(icon, size: 20, color: Colors.grey[600]),
+          SizedBox(width: 12),
+          Text('$label: ', style: TextStyle(fontWeight: FontWeight.w500)),
+          Text(value),
+        ],
+      ),
+    );
+  }
+}
