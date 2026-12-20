@@ -1,5 +1,5 @@
 // ============================================================================
-// models/task.dart — MODELO DE DADOS
+// models/task_model.dart — MODELO DE DADOS
 // Representa UMA tarefa e sabe converter-se de/para o formato do Firestore.
 // Separar o modelo da UI e do serviço = separação de responsabilidades.
 // ============================================================================

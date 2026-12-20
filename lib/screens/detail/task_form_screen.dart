@@ -1,5 +1,5 @@
 // ============================================================================
-// screens/add_edit_screen.dart — FORMULÁRIO PARA CRIAR E EDITAR TAREFAS
+// screens/task_form_screen.dart — FORMULÁRIO PARA CRIAR E EDITAR TAREFAS
 // O MESMO ecrã serve para os dois casos:
 //   - task == null  -> modo CRIAR (formulário vazio)
 //   - task != null  -> modo EDITAR (formulário preenchido)
@@ -9,25 +9,26 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../models/task.dart';
-import '../providers/task_provider.dart';
-import '../widgets/custom_widgets.dart';
+import '../../models/task_model.dart';
+import '../../providers/task_provider.dart';
+import '../../utils/helpers.dart';
+import '../../widgets/common/dialogs.dart';
 
 import 'package:cloud_firestore/cloud_firestore.dart'; // Para FirebaseException
 
 // Stateful porque o formulário tem estado LOCAL (data, prioridade,
 // categoria, a guardar...) que só interessa a este ecrã -> setState.
-class AddEditScreen extends StatefulWidget {
+class TaskFormScreen extends StatefulWidget {
   // null = criar uma nova tarefa, caso contrário editar esta tarefa
   final Task? task;
 
-  const AddEditScreen({super.key, this.task});
+  const TaskFormScreen({super.key, this.task});
 
   @override
-  State<AddEditScreen> createState() => _AddEditScreenState();
+  State<TaskFormScreen> createState() => _TaskFormScreenState();
 }
 
-class _AddEditScreenState extends State<AddEditScreen> {
+class _TaskFormScreenState extends State<TaskFormScreen> {
   // Chave do Form: permite validar todos os campos de uma vez
   final _formKey = GlobalKey<FormState>();
   // Controllers leem/escrevem o texto dos TextFormField

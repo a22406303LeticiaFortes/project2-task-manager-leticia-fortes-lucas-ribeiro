@@ -10,7 +10,7 @@ import 'package:provider/provider.dart';
 
 import 'firebase_options.dart';
 import 'providers/task_provider.dart';
-import 'screens/list_screen.dart';
+import 'screens/home/home_screen.dart';
 
 // main é async porque temos de esperar (await) que o Firebase arranque
 // antes de mostrar qualquer ecrã que use o Firestore.
@@ -48,7 +48,7 @@ class MyApp extends StatelessWidget {
           foregroundColor: Colors.white,
         ),
       ),
-      home: ListScreen(),
+      home: HomeScreen(),
     );
   }
 }

@@ -7,7 +7,7 @@
 
 import 'package:flutter/foundation.dart'; // Contém ChangeNotifier
 
-import '../models/task.dart';
+import '../models/task_model.dart';
 import '../services/firestore_service.dart';
 
 // ChangeNotifier permite avisar os widgets (notifyListeners) quando o estado

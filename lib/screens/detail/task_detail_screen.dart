@@ -1,5 +1,5 @@
 // ============================================================================
-// screens/detail_screen.dart — DETALHE DE UMA TAREFA
+// screens/task_detail_screen.dart — DETALHE DE UMA TAREFA
 // Mostra todos os campos e permite: editar, apagar e marcar como
 // concluída/pendente.
 // ============================================================================
@@ -8,23 +8,25 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart'; // Para FirebaseException
 import 'package:provider/provider.dart';
 
-import '../models/task.dart';
-import '../providers/task_provider.dart';
-import '../widgets/custom_widgets.dart';
-import 'add_edit_screen.dart';
+import '../../models/task_model.dart';
+import '../../providers/task_provider.dart';
+import '../../utils/helpers.dart';
+import '../../widgets/common/dialogs.dart';
+import '../../widgets/specific/priority_chip.dart';
+import 'task_form_screen.dart';
 
 // Stateful porque o ecrã tem de se atualizar depois de editar ou de
 // mudar o estado da tarefa.
-class DetailScreen extends StatefulWidget {
+class TaskDetailScreen extends StatefulWidget {
   final Task task;
 
-  const DetailScreen({super.key, required this.task});
+  const TaskDetailScreen({super.key, required this.task});
 
   @override
-  State<DetailScreen> createState() => _DetailScreenState();
+  State<TaskDetailScreen> createState() => _TaskDetailScreenState();
 }
 
-class _DetailScreenState extends State<DetailScreen> {
+class _TaskDetailScreenState extends State<TaskDetailScreen> {
   // Cópia LOCAL da tarefa. widget.task é final (não pode mudar), por isso
   // guardamos uma cópia em _task que podemos substituir com setState.
   late Task _task;
@@ -41,7 +43,7 @@ class _DetailScreenState extends State<DetailScreen> {
     // O AddEditScreen faz Navigator.pop(context, task) ao gravar.
     final updatedTask = await Navigator.push<Task>(
       context,
-      MaterialPageRoute(builder: (context) => AddEditScreen(task: _task)),
+      MaterialPageRoute(builder: (context) => TaskFormScreen(task: _task)),
     );
     // Se gravou (não cancelou), atualiza o ecrã com os novos dados
     if (updatedTask != null) {

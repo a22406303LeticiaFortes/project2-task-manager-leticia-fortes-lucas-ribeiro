@@ -8,7 +8,7 @@ import 'dart:async'; // Para TimeoutException
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-import '../models/task.dart';
+import '../models/task_model.dart';
 
 class FirestoreService {
   // Referência à coleção "tasks" no Firestore (cada documento = uma tarefa).

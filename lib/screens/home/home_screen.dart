@@ -1,5 +1,5 @@
 // ============================================================================
-// screens/list_screen.dart — ECRÃ PRINCIPAL (lista de tarefas)
+// screens/home_screen.dart — ECRÃ PRINCIPAL (lista de tarefas)
 // Mostra: tempo em Lisboa, filtros (estado + categoria) e a lista de
 // tarefas em TEMPO REAL. Botão + para criar tarefa.
 // ============================================================================
@@ -8,15 +8,18 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart'; // Para FirebaseException
 import 'package:provider/provider.dart';
 
-import '../models/task.dart';
-import '../providers/task_provider.dart';
-import '../widgets/custom_widgets.dart';
-import 'add_edit_screen.dart';
-import 'detail_screen.dart';
+import '../../models/task_model.dart';
+import '../../providers/task_provider.dart';
+import '../../widgets/common/dialogs.dart';
+import '../../widgets/common/error_widget.dart';
+import '../../widgets/specific/task_card.dart';
+import '../../widgets/specific/weather_card.dart';
+import '../detail/task_detail_screen.dart';
+import '../detail/task_form_screen.dart';
 
 // Stateless: o ecrã não guarda estado próprio, todo o estado (filtros e
 // stream) vive no TaskProvider.
-class ListScreen extends StatelessWidget {
+class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // context.watch = lê o provider E fica a ouvir: quando o provider chama
@@ -88,7 +91,7 @@ class ListScreen extends StatelessWidget {
                   final isPermissionError =
                       error is FirebaseException &&
                       error.code == 'permission-denied';
-                  return EmptyState(
+                  return ErrorView(
                     icon: isPermissionError ? Icons.lock : Icons.cloud_off,
                     message: isPermissionError
                         ? 'You do not have permission to read the tasks.'
@@ -108,7 +111,7 @@ class ListScreen extends StatelessWidget {
                   final isFiltered =
                       taskProvider.filter != 'All' ||
                       taskProvider.category != TaskProvider.allCategories;
-                  return EmptyState(
+                  return ErrorView(
                     icon: Icons.task_alt,
                     message: isFiltered
                         ? 'No tasks match these filters.'
@@ -131,7 +134,7 @@ class ListScreen extends StatelessWidget {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (context) => DetailScreen(task: task),
+                            builder: (context) => TaskDetailScreen(task: task),
                           ),
                         );
                       },
@@ -172,7 +175,7 @@ class ListScreen extends StatelessWidget {
         onPressed: () {
           Navigator.push(
             context,
-            MaterialPageRoute(builder: (context) => AddEditScreen()),
+            MaterialPageRoute(builder: (context) => TaskFormScreen()),
           );
         },
         child: Icon(Icons.add),
