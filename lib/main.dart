@@ -1,46 +1,49 @@
 // ============================================================================
 // main.dart — PONTO DE ENTRADA DA APLICAÇÃO
-// Responsável por: inicializar o Firebase, registar o Provider (gestão de
-// estado) e definir o tema e o ecrã inicial da app.
+// Responsável por: inicializar o Firebase, registar os Providers (gestão de
+// estado), definir o tema e escolher o ecrã inicial através do AuthWrapper
+// (login se não há sessão, lista de tarefas se há).
 // ============================================================================
 
+import 'package:firebase_auth/firebase_auth.dart' show User;
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:provider/provider.dart';
 
 import 'firebase_options.dart';
-import 'providers/task_provider.dart';
-import 'screens/home/home_screen.dart';
 import 'providers/auth_provider.dart';
+import 'providers/task_provider.dart';
+import 'screens/auth/login_screen.dart';
+import 'screens/home/home_screen.dart';
+import 'widgets/common/loading_indicator.dart';
 
 // main é async porque temos de esperar (await) que o Firebase arranque
-// antes de mostrar qualquer ecrã que use o Firestore.
+// antes de mostrar qualquer ecrã que use o Firebase.
 void main() async {
   // Garante que o "motor" do Flutter está pronto antes de chamar código
   // nativo (plugins como o Firebase). Obrigatório quando main() tem await.
   WidgetsFlutterBinding.ensureInitialized();
 
   // Liga a app ao projeto Firebase "task-manager-lf-lr".
-  // currentPlatform escolhe automaticamente as credenciais da plataforma
-  // (neste projeto só está configurado Android).
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
   runApp(
     // MultiProvider: vários providers no TOPO da árvore, por isso TODOS os
-    // ecrãs conseguem aceder ao AuthProvider (utilizador com login) e ao
-    // TaskProvider (tarefas) com context.read / context.watch.
+    // ecrãs conseguem aceder-lhes com context.read / context.watch.
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (context) => AuthProvider()),
         ChangeNotifierProvider(create: (context) => TaskProvider()),
       ],
-      child: MyApp(),
-    ),  );
+      child: const MyApp(),
+    ),
+  );
 }
 
-// Widget raiz. É Stateless porque não guarda estado próprio:
-// o estado das tarefas vive no TaskProvider.
+// Widget raiz. É Stateless porque não guarda estado próprio.
 class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
@@ -49,12 +52,51 @@ class MyApp extends StatelessWidget {
       // Tema global: todas as cores derivam do índigo (Material 3)
       theme: ThemeData(
         colorSchemeSeed: Colors.indigo,
-        appBarTheme: AppBarTheme(
+        appBarTheme: const AppBarTheme(
           backgroundColor: Colors.indigo,
           foregroundColor: Colors.white,
         ),
       ),
-      home: HomeScreen(),
+      home: const AuthWrapper(),
+    );
+  }
+}
+
+// AUTHWRAPPER: ouve o estado da autenticação e escolhe o ecrã.
+// Com sessão -> HomeScreen. Sem sessão -> LoginScreen.
+// Como a sessão fica guardada, ao reabrir a app entra logo na lista.
+class AuthWrapper extends StatefulWidget {
+  const AuthWrapper({super.key});
+
+  @override
+  State<AuthWrapper> createState() => _AuthWrapperState();
+}
+
+class _AuthWrapperState extends State<AuthWrapper> {
+  // Guardamos a stream uma vez, para o StreamBuilder não a recriar
+  // em cada build.
+  late final Stream<User?> _authStream;
+
+  @override
+  void initState() {
+    super.initState();
+    _authStream = context.read<AuthProvider>().authStateChanges;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<User?>(
+      stream: _authStream,
+      builder: (context, snapshot) {
+        // Ainda a verificar se há sessão guardada
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Scaffold(body: LoadingIndicator());
+        }
+        if (snapshot.hasData) {
+          return HomeScreen();
+        }
+        return const LoginScreen();
+      },
     );
   }
 }
