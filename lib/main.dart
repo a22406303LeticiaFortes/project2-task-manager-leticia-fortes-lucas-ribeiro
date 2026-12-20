@@ -11,6 +11,7 @@ import 'package:provider/provider.dart';
 import 'firebase_options.dart';
 import 'providers/task_provider.dart';
 import 'screens/home/home_screen.dart';
+import 'providers/auth_provider.dart';
 
 // main é async porque temos de esperar (await) que o Firebase arranque
 // antes de mostrar qualquer ecrã que use o Firestore.
@@ -25,11 +26,16 @@ void main() async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
   runApp(
-    // ChangeNotifierProvider fica NO TOPO da árvore de widgets, por isso
-    // TODOS os ecrãs (lista, detalhe, formulário) conseguem aceder à MESMA
-    // instância do TaskProvider com context.read / context.watch.
-    ChangeNotifierProvider(create: (context) => TaskProvider(), child: MyApp()),
-  );
+    // MultiProvider: vários providers no TOPO da árvore, por isso TODOS os
+    // ecrãs conseguem aceder ao AuthProvider (utilizador com login) e ao
+    // TaskProvider (tarefas) com context.read / context.watch.
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (context) => AuthProvider()),
+        ChangeNotifierProvider(create: (context) => TaskProvider()),
+      ],
+      child: MyApp(),
+    ),  );
 }
 
 // Widget raiz. É Stateless porque não guarda estado próprio:
