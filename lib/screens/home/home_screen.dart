@@ -16,6 +16,7 @@ import '../../widgets/specific/task_card.dart';
 import '../../widgets/specific/weather_card.dart';
 import '../detail/task_detail_screen.dart';
 import '../detail/task_form_screen.dart';
+import '../profile/profile_screen.dart';
 
 // Stateless: o ecrã não guarda estado próprio, todo o estado (filtros e
 // stream) vive no TaskProvider.
@@ -27,7 +28,20 @@ class HomeScreen extends StatelessWidget {
     final taskProvider = context.watch<TaskProvider>();
 
     return Scaffold(
-      appBar: AppBar(title: Text('My Tasks')),
+      appBar: AppBar(
+        title: Text('My Tasks'),
+        // Ícone que abre o ecrã de perfil
+        actions: [
+          IconButton(
+            icon: Icon(Icons.account_circle),
+            tooltip: 'Profile',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const ProfileScreen()),
+            ),
+          ),
+        ],
+      ),
       body: Column(
         children: [
           // Tempo via API Open-Meteo (funcionalidade bónus)
