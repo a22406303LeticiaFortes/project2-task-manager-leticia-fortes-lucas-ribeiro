@@ -1,7 +1,8 @@
 // ============================================================================
 // screens/auth/login_screen.dart — ECRÃ DE LOGIN
-// Formulário de email + password. Se o login correr bem, o AuthWrapper
-// (main.dart) troca sozinho para o HomeScreen.
+// Formulário de email + password, com link para recuperar a password.
+// Se o login correr bem, o AuthWrapper (main.dart) troca sozinho para
+// o HomeScreen.
 // ============================================================================
 
 import 'package:flutter/material.dart';
@@ -11,6 +12,7 @@ import '../../providers/auth_provider.dart';
 import '../../utils/validators.dart';
 import '../../widgets/common/custom_button.dart';
 import '../../widgets/common/dialogs.dart';
+import 'forgot_password_screen.dart';
 import 'register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -101,7 +103,19 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     validator: Validators.password,
                   ),
-                  const SizedBox(height: 24),
+                  // Link para o ecrã de recuperar password
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (context) => const ForgotPasswordScreen()),
+                      ),
+                      child: const Text('Forgot password?'),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
                   CustomButton(
                     label: 'Login',
                     isLoading: isLoading,

@@ -1,6 +1,7 @@
 // ============================================================================
 // screens/profile/profile_screen.dart — PERFIL DO UTILIZADOR
-// Mostra os dados da conta (nome, email, data de criação) e o botão de
+// Mostra os dados da conta: nome, email (verificado ou não), método de
+// login (Email/Password ou Google) e data de criação. Tem o botão de
 // Sign Out. A foto de perfil entra mais tarde (Storage).
 // ============================================================================
 
@@ -28,9 +29,33 @@ class ProfileScreen extends StatelessWidget {
     await context.read<AuthProvider>().signOut();
   }
 
+  Future<void> _resendVerification(BuildContext context) async {
+    try {
+      await context.read<AuthProvider>().sendEmailVerification();
+      if (context.mounted) {
+        showSuccessSnackBar(context, 'Verification email sent.');
+      }
+    } catch (e) {
+      if (context.mounted) showErrorDialog(context, e.toString());
+    }
+  }
+
+  // Depois de clicar no link do email, recarrega para ver se já está verificado
+  Future<void> _checkVerification(BuildContext context) async {
+    final auth = context.read<AuthProvider>();
+    await auth.reloadUser();
+    if (!context.mounted) return;
+    if (auth.user?.emailVerified ?? false) {
+      showSuccessSnackBar(context, 'Email verified!');
+    } else {
+      showErrorDialog(context, 'Your email is not verified yet.');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final user = context.watch<AuthProvider>().user;
+    final auth = context.watch<AuthProvider>();
+    final user = auth.user;
     if (user == null) return const Scaffold();
 
     final name = user.displayName ?? '';
@@ -61,6 +86,35 @@ class ProfileScreen extends StatelessWidget {
             leading: const Icon(Icons.email),
             title: const Text('Email'),
             subtitle: Text(email),
+            // Verde se o email está verificado, laranja se não está
+            trailing: Icon(
+              user.emailVerified ? Icons.verified : Icons.warning_amber,
+              color: user.emailVerified ? Colors.green : Colors.orange,
+            ),
+          ),
+          // Só aparece enquanto o email não estiver verificado
+          if (!user.emailVerified)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Wrap(
+                spacing: 8,
+                children: [
+                  TextButton(
+                    onPressed: () => _resendVerification(context),
+                    child: const Text('Resend verification email'),
+                  ),
+                  TextButton(
+                    onPressed: () => _checkVerification(context),
+                    child: const Text("I've verified it"),
+                  ),
+                ],
+              ),
+            ),
+          // Método de login (pedido no enunciado: "auth provider information")
+          ListTile(
+            leading: const Icon(Icons.login),
+            title: const Text('Signed in with'),
+            subtitle: Text(auth.providerName),
           ),
           if (createdAt != null)
             ListTile(

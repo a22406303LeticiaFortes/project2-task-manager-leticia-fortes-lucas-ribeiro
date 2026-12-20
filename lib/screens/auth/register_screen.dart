@@ -1,7 +1,8 @@
 // ============================================================================
 // screens/auth/register_screen.dart — ECRÃ DE REGISTO
 // Cria uma conta com nome, email e password (com confirmação).
-// Depois de criar, o utilizador fica logo com login feito.
+// Depois de criar, o utilizador fica logo com login feito e recebe
+// um email para verificar o endereço.
 // ============================================================================
 
 import 'package:flutter/material.dart';
@@ -44,7 +45,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
         _passwordController.text,
       );
       if (!mounted) return;
-      showSuccessSnackBar(context, 'Account created!');
+      showSuccessSnackBar(
+        context,
+        'Account created! We sent you an email to verify your address.',
+      );
       // Volta ao AuthWrapper, que agora mostra o HomeScreen
       Navigator.pop(context);
     } catch (e) {

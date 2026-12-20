@@ -31,6 +31,15 @@ class AuthProvider extends ChangeNotifier {
   User? get user => _user;
   bool get isLoading => _isLoading;
 
+  // Método de login do utilizador, para mostrar no perfil (como no Lab 6)
+  String get providerName {
+    for (final provider in _user?.providerData ?? []) {
+      if (provider.providerId == 'google.com') return 'Google';
+      if (provider.providerId == 'password') return 'Email/Password';
+    }
+    return 'Unknown';
+  }
+
   // Usado pelo AuthWrapper (main.dart) para decidir que ecrã mostrar
   Stream<User?> get authStateChanges => _authService.authStateChanges;
 
@@ -39,7 +48,22 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> signUp(String name, String email, String password) {
-    return _run(() => _authService.signUpWithEmail(email, password, name));
+    return _run(
+          () => _authService.signUpWithEmail(email, password, displayName: name),
+    );
+  }
+
+  Future<void> sendPasswordReset(String email) {
+    return _run(() => _authService.sendPasswordReset(email));
+  }
+
+  Future<void> sendEmailVerification() => _authService.sendEmailVerification();
+
+  // Recarrega o utilizador e avisa os ecrãs (ex.: email já verificado)
+  Future<void> reloadUser() async {
+    await _authService.reloadUser();
+    _user = _authService.currentUser;
+    notifyListeners();
   }
 
   Future<void> signOut() => _authService.signOut();

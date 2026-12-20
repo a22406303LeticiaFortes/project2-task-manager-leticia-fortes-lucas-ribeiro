@@ -1,8 +1,8 @@
 // ============================================================================
 // services/auth_service.dart — FIREBASE AUTHENTICATION
-// Única classe que fala diretamente com o FirebaseAuth: registo, login e
-// logout com email/password. Converte os erros do Firebase em mensagens
-// simples (AppException).
+// Única classe que fala diretamente com o FirebaseAuth: registo, login,
+// logout, recuperar password e verificação de email. Converte os erros do
+// Firebase em mensagens simples (AppException).
 // ============================================================================
 
 import 'package:firebase_auth/firebase_auth.dart';
@@ -21,25 +21,30 @@ class AuthService {
   // Também emite quando os dados do utilizador mudam (ex.: nome)
   Stream<User?> get userChanges => _auth.userChanges();
 
-  Future<UserCredential> signUpWithEmail(
+  // Assinaturas iguais às do exemplo do enunciado (AuthService)
+  Future<UserCredential?> signUpWithEmail(
       String email,
-      String password,
-      String displayName,
-      ) async {
+      String password, {
+        String? displayName,
+      }) async {
     try {
       final credential = await _auth.createUserWithEmailAndPassword(
         email: email.trim(),
         password: password,
       );
       // Guarda o nome no próprio utilizador do Firebase Auth
-      await credential.user?.updateDisplayName(displayName.trim());
+      if (displayName != null && displayName.trim().isNotEmpty) {
+        await credential.user?.updateDisplayName(displayName.trim());
+      }
+      // Envia logo o email de verificação
+      await credential.user?.sendEmailVerification();
       return credential;
     } on FirebaseAuthException catch (e) {
       throw AppException(_message(e));
     }
   }
 
-  Future<UserCredential> signInWithEmail(String email, String password) async {
+  Future<UserCredential?> signInWithEmail(String email, String password) async {
     try {
       return await _auth.signInWithEmailAndPassword(
         email: email.trim(),
@@ -50,7 +55,36 @@ class AuthService {
     }
   }
 
+  // Envia um email com um link para criar uma password nova
+  Future<void> sendPasswordReset(String email) async {
+    try {
+      await _auth.sendPasswordResetEmail(email: email.trim());
+    } on FirebaseAuthException catch (e) {
+      throw AppException(_message(e));
+    }
+  }
+
+  // Volta a enviar o email de verificação
+  Future<void> sendEmailVerification() async {
+    try {
+      await _auth.currentUser?.sendEmailVerification();
+    } on FirebaseAuthException catch (e) {
+      throw AppException(_message(e));
+    }
+  }
+
+  // Vai buscar os dados atualizados do utilizador ao Firebase
+  // (ex.: para saber se o email já foi verificado)
+  Future<void> reloadUser() async {
+    try {
+      await _auth.currentUser?.reload();
+    } on FirebaseAuthException catch (e) {
+      throw AppException(_message(e));
+    }
+  }
+
   Future<void> signOut() => _auth.signOut();
+
 
   // Mensagens amigáveis para os códigos de erro do Firebase Auth
   String _message(FirebaseAuthException e) {
