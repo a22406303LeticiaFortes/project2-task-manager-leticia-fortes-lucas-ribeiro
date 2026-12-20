@@ -53,6 +53,10 @@ class AuthProvider extends ChangeNotifier {
     );
   }
 
+  Future<void> signInWithGoogle() {
+    return _run(() => _authService.signInWithGoogle());
+  }
+
   Future<void> sendPasswordReset(String email) {
     return _run(() => _authService.sendPasswordReset(email));
   }

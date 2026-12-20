@@ -1,6 +1,7 @@
 // ============================================================================
 // screens/auth/login_screen.dart — ECRÃ DE LOGIN
-// Formulário de email + password, com link para recuperar a password.
+// Formulário de email + password, botão de login com Google e link para
+// recuperar a password.
 // Se o login correr bem, o AuthWrapper (main.dart) troca sozinho para
 // o HomeScreen.
 // ============================================================================
@@ -44,6 +45,14 @@ class _LoginScreenState extends State<LoginScreen> {
       );
     } catch (e) {
       // mounted: só mostra o erro se o ecrã ainda existir
+      if (mounted) showErrorDialog(context, e.toString());
+    }
+  }
+
+  Future<void> _signInWithGoogle() async {
+    try {
+      await context.read<AuthProvider>().signInWithGoogle();
+    } catch (e) {
       if (mounted) showErrorDialog(context, e.toString());
     }
   }
@@ -120,6 +129,27 @@ class _LoginScreenState extends State<LoginScreen> {
                     label: 'Login',
                     isLoading: isLoading,
                     onPressed: _signIn,
+                  ),
+                  const SizedBox(height: 16),
+                  // Separador "OR" entre os dois métodos de login
+                  const Row(
+                    children: [
+                      Expanded(child: Divider()),
+                      Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 8),
+                        child: Text('OR'),
+                      ),
+                      Expanded(child: Divider()),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  OutlinedButton.icon(
+                    onPressed: isLoading ? null : _signInWithGoogle,
+                    icon: const Icon(Icons.g_mobiledata, size: 32),
+                    label: const Text('Sign in with Google'),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                    ),
                   ),
                   const SizedBox(height: 16),
                   TextButton(
