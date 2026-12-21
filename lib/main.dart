@@ -13,6 +13,7 @@ import 'package:provider/provider.dart';
 import 'firebase_options.dart';
 import 'providers/auth_provider.dart';
 import 'providers/data_provider.dart';
+import 'providers/weather_provider.dart';
 import 'services/notification_service.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/home/home_screen.dart';
@@ -49,6 +50,9 @@ void main() async {
           create: (context) => DataProvider(),
           update: (context, auth, data) => data!..setUser(auth.user?.uid),
         ),
+        // Tempo (API Open-Meteo) usado no ecrã principal e nas tarefas
+        // ao ar livre
+        ChangeNotifierProvider(create: (context) => WeatherProvider()),
       ],
       child: const MyApp(),
     ),

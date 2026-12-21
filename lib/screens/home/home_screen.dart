@@ -7,11 +7,14 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../models/api_model.dart';
 import '../../models/task_model.dart';
 import '../../providers/data_provider.dart';
+import '../../providers/weather_provider.dart';
 import '../../utils/app_exception.dart';
 import '../../widgets/common/dialogs.dart';
 import '../../widgets/common/error_widget.dart';
+import '../../widgets/specific/city_search_dialog.dart';
 import '../../widgets/specific/task_card.dart';
 import '../../widgets/specific/weather_card.dart';
 import '../detail/task_detail_screen.dart';
@@ -23,11 +26,22 @@ import 'search_screen.dart';
 // Stateless: o ecrã não guarda estado próprio, todo o estado (filtros e
 // stream) vive no DataProvider.
 class HomeScreen extends StatelessWidget {
+  // Abre a pesquisa de cidades (API) e muda a cidade do tempo
+  Future<void> _chooseCity(BuildContext context) async {
+    final weather = context.read<WeatherProvider>();
+    final city = await showDialog<City>(
+      context: context,
+      builder: (context) => CitySearchDialog(onSearch: weather.searchCities),
+    );
+    if (city != null) await weather.setCity(city);
+  }
+
   @override
   Widget build(BuildContext context) {
     // context.watch = lê o provider E fica a ouvir: quando o provider chama
     // notifyListeners() (ex.: mudar filtro), este build volta a correr.
     final dataProvider = context.watch<DataProvider>();
+    final weather = context.watch<WeatherProvider>();
 
     return Scaffold(
       appBar: AppBar(
@@ -64,8 +78,19 @@ class HomeScreen extends StatelessWidget {
       ),
       body: Column(
         children: [
-          // Tempo via API Open-Meteo (funcionalidade bónus)
-          WeatherCard(),
+          // Tempo via API Open-Meteo (dados do WeatherProvider)
+          WeatherCard(
+            city: weather.city,
+            current: weather.forecast?.current,
+            bestTimeToday: weather.bestTimeFor(DateTime.now()),
+            airQuality: weather.airQuality,
+            isLoading: weather.isLoading,
+            isOffline: weather.isOffline,
+            updatedAt: weather.updatedAt,
+            error: weather.error,
+            onRefresh: () => weather.load(forceRefresh: true),
+            onChangeCity: () => _chooseCity(context),
+          ),
 
           // ---------- Filtro por ESTADO (All / Pending / Completed) ----------
           Padding(

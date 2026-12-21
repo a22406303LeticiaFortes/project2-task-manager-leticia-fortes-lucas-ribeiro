@@ -203,6 +203,16 @@ class DataProvider extends ChangeNotifier {
     return synced;
   }
 
+  // REAGENDAR por causa do tempo: muda a data limite de uma tarefa ao ar
+  // livre para um dia com bom tempo (e guarda a nova previsão)
+  Future<bool> rescheduleTask(
+    Task task,
+    DateTime newDate,
+    Map<String, dynamic>? weather,
+  ) {
+    return updateTask(task.copyWith(dueDate: newDate, weather: weather));
+  }
+
   // Os lembretes nunca impedem de gravar a tarefa (ex.: sem permissão)
   Future<void> _updateReminder(Task task) async {
     try {

@@ -12,6 +12,7 @@ import 'package:provider/provider.dart';
 import '../../models/subtask_model.dart';
 import '../../models/task_model.dart';
 import '../../providers/data_provider.dart';
+import '../../providers/weather_provider.dart';
 import '../../utils/app_exception.dart';
 import '../../utils/helpers.dart';
 import '../../widgets/common/dialogs.dart';
@@ -43,6 +44,7 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
   String _category = 'University';
   String? _projectId; // null = sem projeto
   List<Subtask> _subtasks = []; // Subtarefas da tarefa
+  bool _isOutdoor = false; // Tarefa ao ar livre -> usa a previsão do tempo
   bool _isSaving = false; // true enquanto grava -> desativa botões
 
   // Getter de conveniência para saber em que modo estamos
@@ -62,6 +64,7 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
       _category = task.category;
       _projectId = task.projectId;
       _subtasks = List.of(task.subtasks); // Cópia para poder alterar
+      _isOutdoor = task.isOutdoor;
     }
   }
 
@@ -72,6 +75,18 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
     _descriptionController.dispose();
     _subtaskController.dispose();
     super.dispose();
+  }
+
+  // Texto debaixo do "Outdoor task": previsão e melhor hora para a data
+  String _outdoorHint(BuildContext context) {
+    if (_dueDate == null) return 'Uses the weather forecast for the due date';
+    final weather = context.watch<WeatherProvider>();
+    final day = weather.dayFor(_dueDate!);
+    if (day == null) return 'No forecast for this date yet (next 7 days only)';
+    final best = weather.bestTimeFor(_dueDate!);
+    return '${day.description}, ${day.maxTemp.round()}°C, '
+        'rain ${day.precipitationProbability}%'
+        '${best != null ? ' • best time ${formatTime(best.time)}' : ''}';
   }
 
   // Abre o calendário nativo e guarda a data escolhida
@@ -148,6 +163,10 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
       return;
     }
 
+    // Lê o provider do tempo ANTES dos await (o context pode deixar de
+    // ser válido depois de um await)
+    final weatherProvider = context.read<WeatherProvider>();
+
     // 3) Ao editar, pede confirmação antes de gravar alterações
     if (_isEditing) {
       final confirmed = await showConfirmDialog(
@@ -179,6 +198,12 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
       subtasks: _subtasks,
       // Os anexos são geridos no ecrã de detalhe: ao editar, mantêm-se
       attachments: widget.task?.attachments ?? const [],
+      // Ao ar livre: guarda a previsão para a data limite (API do tempo)
+      isOutdoor: _isOutdoor,
+      weather: _isOutdoor
+          ? weatherProvider.snapshotFor(_dueDate!) ??
+                widget.task?.weather
+          : null,
     );
 
     try {
@@ -312,6 +337,17 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
                       onPressed: () => setState(() => _reminderAt = null),
                     ),
                 ],
+              ),
+              SizedBox(height: 16),
+
+              // ---------- Tarefa ao ar livre (usa a API do tempo) ----------
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                secondary: Icon(Icons.park),
+                title: Text('Outdoor task'),
+                subtitle: Text(_outdoorHint(context)),
+                value: _isOutdoor,
+                onChanged: (value) => setState(() => _isOutdoor = value),
               ),
               SizedBox(height: 16),
 

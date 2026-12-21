@@ -17,4 +17,13 @@ class AppConstants {
 
   // Notificações: fuso horário usado para agendar os lembretes
   static const String timeZone = 'Europe/Lisbon';
+
+  // API do tempo (Open-Meteo): cidade por defeito (Lisboa)
+  static const String defaultCity = 'Lisbon';
+  static const double defaultLatitude = 38.72;
+  static const double defaultLongitude = -9.14;
+
+  // Cache das respostas da API e tempo máximo de espera por um pedido
+  static const Duration apiCacheDuration = Duration(minutes: 30);
+  static const Duration apiTimeout = Duration(seconds: 10);
 }

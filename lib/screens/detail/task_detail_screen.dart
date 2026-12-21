@@ -11,12 +11,14 @@ import 'package:provider/provider.dart';
 import '../../models/subtask_model.dart';
 import '../../models/task_model.dart';
 import '../../providers/data_provider.dart';
+import '../../providers/weather_provider.dart';
 import '../../utils/app_exception.dart';
 import '../../utils/helpers.dart';
 import '../../widgets/common/dialogs.dart';
 import '../../widgets/specific/attachment_grid.dart';
 import '../../widgets/specific/priority_chip.dart';
 import '../../widgets/specific/subtask_list.dart';
+import '../../widgets/specific/task_weather_panel.dart';
 import 'task_form_screen.dart';
 
 // Stateful porque o ecrã tem de se atualizar depois de editar ou de
@@ -144,6 +146,38 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
     }
   }
 
+  // ---------- Reagendar por causa do tempo ----------
+  Future<void> _reschedule(DateTime newDate) async {
+    final confirmed = await showConfirmDialog(
+      context,
+      title: 'Reschedule task?',
+      message: 'Move this task to ${formatDate(newDate)}, a day with better weather?',
+      confirmText: 'Reschedule',
+    );
+    if (!confirmed || !mounted) return;
+
+    try {
+      // Nova previsão para o novo dia (fica guardada na tarefa)
+      final weather = context.read<WeatherProvider>().snapshotFor(newDate);
+      final synced = await context.read<DataProvider>().rescheduleTask(
+        _task,
+        newDate,
+        weather,
+      );
+      if (!mounted) return;
+      setState(
+        () => _task = _task.copyWith(dueDate: newDate, weather: weather),
+      );
+      if (synced) {
+        showSuccessSnackBar(context, 'Task moved to ${formatDate(newDate)}.');
+      } else {
+        showOfflineSnackBar(context);
+      }
+    } on AppException catch (e) {
+      if (mounted) showErrorDialog(context, e.message);
+    }
+  }
+
   // ---------- Subtarefa feita / por fazer ----------
   Future<void> _toggleSubtask(Subtask subtask) async {
     try {
@@ -253,6 +287,26 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
               formatDate(_task.createdAt),
             ),
             SizedBox(height: 16),
+
+            // ---------- Tempo (só tarefas ao ar livre) ----------
+            if (_task.isOutdoor) ...[
+              Builder(
+                builder: (context) {
+                  final weather = context.watch<WeatherProvider>();
+                  return TaskWeatherPanel(
+                    city: weather.city,
+                    dueDate: _task.dueDate,
+                    day: weather.dayFor(_task.dueDate),
+                    bestTime: weather.bestTimeFor(_task.dueDate),
+                    savedWeather: _task.weather,
+                    isCompleted: _task.isCompleted,
+                    suggestedDate: weather.suggestedDate(_task.dueDate),
+                    onReschedule: _reschedule,
+                  );
+                },
+              ),
+              SizedBox(height: 16),
+            ],
 
             // ---------- Subtarefas (só se existirem) ----------
             // ---------- Anexos (imagens no Firebase Storage) ----------

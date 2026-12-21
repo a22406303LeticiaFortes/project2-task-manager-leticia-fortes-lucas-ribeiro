@@ -19,6 +19,19 @@ String formatDateTime(DateTime date) {
       '${date.minute.toString().padLeft(2, '0')}';
 }
 
+// Só a hora: hh:mm (ex.: melhor hora para uma tarefa ao ar livre)
+String formatTime(DateTime date) {
+  return '${date.hour.toString().padLeft(2, '0')}:'
+      '${date.minute.toString().padLeft(2, '0')}';
+}
+
+// A data sem as horas (para comparar dias)
+DateTime dateOnly(DateTime date) => DateTime(date.year, date.month, date.day);
+
+// true se as duas datas forem do mesmo dia
+bool isSameDay(DateTime a, DateTime b) =>
+    a.year == b.year && a.month == b.month && a.day == b.day;
+
 // Cor associada a cada prioridade (vermelho, laranja, verde).
 // Centralizado aqui para que lista e detalhe usem sempre as mesmas cores.
 Color priorityColor(String priority) {

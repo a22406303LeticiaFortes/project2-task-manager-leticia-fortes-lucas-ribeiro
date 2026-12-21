@@ -26,6 +26,9 @@ class Task {
   final List<Subtask> subtasks; // Passos da tarefa (array no Firestore)
   final DateTime? reminderAt; // Lembrete (notificação local); null = nenhum
   final List<String> attachments; // URLs das imagens no Firebase Storage
+  final bool isOutdoor; // Tarefa ao ar livre -> usa a previsão do tempo
+  // Previsão guardada na tarefa (campo "weather: object" do enunciado)
+  final Map<String, dynamic>? weather;
 
   // Opções fixas usadas nos dropdowns do formulário e nos filtros.
   // "static const" = pertencem à classe (não a cada tarefa) e não mudam.
@@ -53,6 +56,8 @@ class Task {
     this.subtasks = const [],
     this.reminderAt,
     this.attachments = const [],
+    this.isOutdoor = false,
+    this.weather,
   });
 
   // Progresso das subtarefas, ex.: 2 de 3 feitas
@@ -88,6 +93,10 @@ class Task {
           ? (data['reminderAt'] as Timestamp).toDate()
           : null,
       attachments: List<String>.from(data['attachments'] ?? []),
+      isOutdoor: data['outdoor'] ?? false,
+      weather: data['weather'] != null
+          ? Map<String, dynamic>.from(data['weather'] as Map)
+          : null,
     );
   }
 
@@ -95,15 +104,17 @@ class Task {
   // Como a Task é imutável, é assim que "mudamos" uma tarefa
   // (ex.: marcar como concluída sem perder os outros campos).
   Task copyWith({
+    DateTime? dueDate,
     bool? isCompleted,
     List<Subtask>? subtasks,
     List<String>? attachments,
+    Map<String, dynamic>? weather,
   }) {
     return Task(
       id: id,
       title: title,
       description: description,
-      dueDate: dueDate,
+      dueDate: dueDate ?? this.dueDate,
       priority: priority,
       category: category,
       isCompleted: isCompleted ?? this.isCompleted,
@@ -112,6 +123,8 @@ class Task {
       subtasks: subtasks ?? this.subtasks,
       reminderAt: reminderAt,
       attachments: attachments ?? this.attachments,
+      isOutdoor: isOutdoor,
+      weather: weather ?? this.weather,
     );
   }
 
@@ -134,6 +147,8 @@ class Task {
       'subtasks': subtasks.map((s) => s.toMap()).toList(),
       'reminderAt': reminderAt != null ? Timestamp.fromDate(reminderAt!) : null,
       'attachments': attachments, // Array de URLs do Storage
+      'outdoor': isOutdoor,
+      'weather': weather, // null se não for ao ar livre
     };
   }
 
