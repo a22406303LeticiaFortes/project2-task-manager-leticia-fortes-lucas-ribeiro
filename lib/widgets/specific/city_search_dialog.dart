@@ -31,7 +31,10 @@ class _CitySearchDialogState extends State<CitySearchDialog> {
   void _search() {
     final name = _controller.text.trim();
     if (name.length < 2) return;
-    setState(() => _results = widget.onSearch(name));
+    // Chavetas: o setState só guarda o Future, não o devolve
+    setState(() {
+      _results = widget.onSearch(name);
+    });
   }
 
   @override
