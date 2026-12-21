@@ -58,7 +58,7 @@ class StorageService {
   Future<List<String>> getUserImages(String userId) async {
     try {
       final files = await _listAllFiles(_storage.ref('users/$userId'));
-      return Future.wait(files.map((file) => file.getDownloadURL()));
+      return await Future.wait(files.map((file) => file.getDownloadURL()));
     } on FirebaseException catch (e) {
       throw AppException(_message(e, 'load the images'));
     }
