@@ -11,18 +11,24 @@ import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart' show User;
 import 'package:flutter/foundation.dart';
+import 'package:image_picker/image_picker.dart' show ImageSource;
 
 import '../models/user_model.dart';
 import '../services/auth_service.dart';
 import '../services/firestore_service.dart';
+import '../services/native_service.dart';
+import '../services/storage_service.dart';
 
 class AuthProvider extends ChangeNotifier {
   final AuthService _authService = AuthService();
   final FirestoreService _firestoreService = FirestoreService();
+  final StorageService _storageService = StorageService();
+  final NativeService _nativeService = NativeService();
 
   StreamSubscription<User?>? _subscription;
   User? _user;
   bool _isLoading = false;
+  double? _uploadProgress; // null = sem upload a decorrer; 0.0 a 1.0
 
   AuthProvider() {
     _user = _authService.currentUser;
@@ -35,6 +41,7 @@ class AuthProvider extends ChangeNotifier {
 
   User? get user => _user;
   bool get isLoading => _isLoading;
+  double? get uploadProgress => _uploadProgress;
 
   // Método de login do utilizador, para mostrar no perfil (como no Lab 6)
   String get providerName => _providerNameOf(_user);
@@ -86,6 +93,47 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> signOut() => _authService.signOut();
+
+  // ---------- FOTO DE PERFIL ----------
+  // 1. câmara/galeria (já comprimida)  2. upload para o Storage com progresso
+  // 3. guarda o URL no Firebase Auth e no Firestore (users/{uid})
+  // Devolve false se o utilizador cancelar a escolha da imagem.
+  Future<bool> changeProfilePhoto(ImageSource source) async {
+    final user = _authService.currentUser;
+    if (user == null) return false;
+
+    final file = await _nativeService.pickImage(source);
+    if (file == null) return false;
+
+    _uploadProgress = 0;
+    notifyListeners();
+    try {
+      final url = await _storageService.uploadImage(
+        StorageService.avatarPath(user.uid),
+        file,
+        onProgress: (progress) {
+          _uploadProgress = progress;
+          notifyListeners(); // Atualiza a barra de progresso
+        },
+      );
+      if (url == null) return false;
+      await _authService.updatePhotoUrl(url);
+      await _firestoreService.updateUserPhoto(user.uid, url);
+      return true;
+    } finally {
+      _uploadProgress = null;
+      notifyListeners();
+    }
+  }
+
+  // Remove a foto: apaga o ficheiro do Storage e limpa o URL
+  Future<void> removeProfilePhoto() async {
+    final user = _authService.currentUser;
+    if (user == null) return;
+    await _storageService.deleteImage(StorageService.avatarPath(user.uid));
+    await _authService.updatePhotoUrl(null);
+    await _firestoreService.updateUserPhoto(user.uid, '');
+  }
 
   // Cria o documento users/{uid} da primeira vez que o utilizador entra
   Future<void> _createProfile({String? displayName}) async {

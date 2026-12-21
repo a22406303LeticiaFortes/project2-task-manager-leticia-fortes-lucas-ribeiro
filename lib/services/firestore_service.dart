@@ -50,6 +50,18 @@ class FirestoreService {
   // Se passar, consideramos que o dispositivo está offline.
   static const Duration _timeout = Duration(seconds: 10);
 
+  // Guarda o URL da foto de perfil no documento users/{userId}
+  // (merge: só altera este campo, mantém os outros)
+  Future<void> updateUserPhoto(String userId, String photoUrl) async {
+    try {
+      await _db.collection('users').doc(userId).set({
+        'photoUrl': photoUrl,
+      }, SetOptions(merge: true));
+    } on FirebaseException catch (e) {
+      throw _toAppException(e);
+    }
+  }
+
   // ---------- READ (tempo real) ----------
   // Devolve uma STREAM: sempre que o utilizador cria/edita/apaga uma tarefa,
   // a stream emite a nova lista e a UI atualiza-se sozinha.

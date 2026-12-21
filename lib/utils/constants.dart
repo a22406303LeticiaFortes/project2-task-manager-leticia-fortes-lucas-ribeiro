@@ -10,4 +10,8 @@ class AppConstants {
 
   // Pesquisa: número máximo de resultados
   static const int searchLimit = 20;
+
+  // Imagens: tamanho máximo (px) e qualidade JPEG (compressão antes do upload)
+  static const double maxImageSize = 1024;
+  static const int imageQuality = 70;
 }

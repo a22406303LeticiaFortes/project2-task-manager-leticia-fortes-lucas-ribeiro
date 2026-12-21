@@ -113,6 +113,15 @@ class AuthService {
   }
 
   // Sai do Firebase e também do Google (para poder escolher outra conta)
+  // Muda (ou apaga, com null) a foto do utilizador no Firebase Auth
+  Future<void> updatePhotoUrl(String? url) async {
+    try {
+      await _auth.currentUser?.updatePhotoURL(url);
+    } on FirebaseAuthException catch (e) {
+      throw AppException(_message(e));
+    }
+  }
+
   Future<void> signOut() async {
     try {
       await _googleSignIn.signOut();
