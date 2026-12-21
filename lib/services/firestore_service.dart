@@ -4,6 +4,8 @@
 // Se um dia mudássemos de base de dados, só este ficheiro mudava.
 // Cada utilizador tem as SUAS tarefas em users/{userId}/tasks, por isso
 // todos os métodos recebem o userId (dados isolados por UID).
+// Os erros do Firestore são convertidos em AppException, para os ecrãs
+// não dependerem do Firebase.
 // ============================================================================
 
 import 'dart:async'; // Para TimeoutException
@@ -11,6 +13,8 @@ import 'dart:async'; // Para TimeoutException
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/task_model.dart';
+import '../models/user_model.dart';
+import '../utils/app_exception.dart';
 
 class FirestoreService {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
@@ -19,6 +23,21 @@ class FirestoreService {
   // users/{userId}/tasks (cada documento = uma tarefa).
   CollectionReference<Map<String, dynamic>> _tasks(String userId) =>
       _db.collection('users').doc(userId).collection('tasks');
+
+  // ---------- PERFIL DO UTILIZADOR (users/{userId}) ----------
+  // Cria o documento do perfil só da primeira vez (como no Lab 6, Task 6).
+  // Se já existir, não mexe (para não apagar dados guardados antes).
+  Future<void> createUserProfileIfNeeded(UserModel user) async {
+    try {
+      final doc = _db.collection('users').doc(user.uid);
+      final snapshot = await doc.get();
+      if (!snapshot.exists) {
+        await doc.set(user.toFirestore());
+      }
+    } on FirebaseException catch (e) {
+      throw _toAppException(e);
+    }
+  }
 
   // Tempo máximo que esperamos pela confirmação do servidor.
   // Se passar, consideramos que o dispositivo está offline.
@@ -46,7 +65,10 @@ class FirestoreService {
 
     // snapshots() = escuta em tempo real.
     // map transforma cada QuerySnapshot numa List<Task>.
-    return query.snapshots().map((snapshot) {
+    // handleError troca os erros do Firestore por AppException.
+    return query.snapshots().handleError((Object error) {
+      throw _toAppException(error);
+    }).map((snapshot) {
       final tasks = snapshot.docs
           .map((doc) => Task.fromFirestore(doc.data(), doc.id))
           .toList();
@@ -84,14 +106,43 @@ class FirestoreService {
   //   - confirmou a tempo   -> true  (gravado no servidor)
   //   - passou o timeout    -> false (gravado só no dispositivo; sincroniza
   //                                   automaticamente quando houver rede)
-  // Outros erros (ex.: permission-denied) NÃO são apanhados aqui: sobem até
-  // aos ecrãs, que mostram uma mensagem ao utilizador.
+  // Outros erros (ex.: permission-denied) são convertidos em AppException
+  // e sobem até aos ecrãs, que mostram uma mensagem ao utilizador.
   Future<bool> _write(Future<Object?> operation) async {
     try {
       await operation.timeout(_timeout);
       return true;
     } on TimeoutException {
       return false;
+    } on FirebaseException catch (e) {
+      throw _toAppException(e);
     }
+  }
+
+  // Converte um erro do Firestore numa mensagem simples para o utilizador
+  AppException _toAppException(Object error) {
+    if (error is AppException) return error;
+    if (error is FirebaseException) {
+      switch (error.code) {
+        case 'permission-denied':
+          return AppException(
+            'You do not have permission to do this.',
+            code: error.code,
+          );
+        case 'unavailable':
+          return AppException(
+            'No internet connection. Check your connection and try again.',
+            code: error.code,
+          );
+        case 'not-found':
+          return AppException('This task no longer exists.', code: error.code);
+        default:
+          return AppException(
+            error.message ?? 'Something went wrong. Please try again.',
+            code: error.code,
+          );
+      }
+    }
+    return AppException('Something went wrong. Please try again.');
   }
 }

@@ -11,10 +11,9 @@ import 'package:provider/provider.dart';
 
 import '../../models/task_model.dart';
 import '../../providers/data_provider.dart';
+import '../../utils/app_exception.dart';
 import '../../utils/helpers.dart';
 import '../../widgets/common/dialogs.dart';
-
-import 'package:cloud_firestore/cloud_firestore.dart'; // Para FirebaseException
 
 // Stateful porque o formulário tem estado LOCAL (data, prioridade,
 // categoria, a guardar...) que só interessa a este ecrã -> setState.
@@ -143,8 +142,9 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
       // Fecha o ecrã e DEVOLVE a tarefa ao ecrã anterior
       // (o DetailScreen usa-a para se atualizar).
       Navigator.pop(context, task);
-    } on FirebaseException catch (e) {
-      // Erros do Firestore (ex.: permission-denied, documento não existe)
+    } on AppException catch (e) {
+      // Erros do Firestore já convertidos pelo FirestoreService
+      // (ex.: permission-denied, documento não existe)
       if (!mounted) return;
       showErrorDialog(context, 'Failed to save task: ${e.message}');
     } catch (e) {

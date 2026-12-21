@@ -5,11 +5,11 @@
 // ============================================================================
 
 import 'package:flutter/material.dart';
-import 'package:cloud_firestore/cloud_firestore.dart'; // Para FirebaseException
 import 'package:provider/provider.dart';
 
 import '../../models/task_model.dart';
 import '../../providers/data_provider.dart';
+import '../../utils/app_exception.dart';
 import '../../utils/helpers.dart';
 import '../../widgets/common/dialogs.dart';
 import '../../widgets/specific/priority_chip.dart';
@@ -73,7 +73,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
       }
       // Volta à lista (a tarefa já não existe, não faz sentido ficar aqui)
       Navigator.pop(context);
-    } on FirebaseException catch (e) {
+    } on AppException catch (e) {
       if (!mounted) return;
       showErrorDialog(context, 'Failed to delete task: ${e.message}');
     } catch (e) {
@@ -101,7 +101,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
           createdAt: _task.createdAt,
         );
       });
-    } on FirebaseException catch (e) {
+    } on AppException catch (e) {
       if (!mounted) return;
       showErrorDialog(context, 'Failed to update task: ${e.message}');
     } catch (e) {

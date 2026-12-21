@@ -5,11 +5,11 @@
 // ============================================================================
 
 import 'package:flutter/material.dart';
-import 'package:cloud_firestore/cloud_firestore.dart'; // Para FirebaseException
 import 'package:provider/provider.dart';
 
 import '../../models/task_model.dart';
 import '../../providers/data_provider.dart';
+import '../../utils/app_exception.dart';
 import '../../widgets/common/dialogs.dart';
 import '../../widgets/common/error_widget.dart';
 import '../../widgets/specific/task_card.dart';
@@ -103,8 +103,7 @@ class HomeScreen extends StatelessWidget {
                 if (snapshot.hasError) {
                   final error = snapshot.error;
                   final isPermissionError =
-                      error is FirebaseException &&
-                      error.code == 'permission-denied';
+                      error is AppException && error.isPermissionDenied;
                   return ErrorView(
                     icon: isPermissionError ? Icons.lock : Icons.cloud_off,
                     message: isPermissionError
@@ -158,7 +157,7 @@ class HomeScreen extends StatelessWidget {
                       onToggle: () async {
                         try {
                           await dataProvider.toggleComplete(task);
-                        } on FirebaseException catch (e) {
+                        } on AppException catch (e) {
                           // context.mounted: só mostra o diálogo se o widget
                           // ainda estiver no ecrã depois do await.
                           if (context.mounted) {
