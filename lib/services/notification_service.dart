@@ -3,9 +3,14 @@
 // Notificações LOCAIS com o flutter_local_notifications:
 //   - lembretes AGENDADOS para a hora escolhida em cada tarefa
 //   - notificação imediata (ex.: para testar)
+// E PUSH com o Firebase Cloud Messaging (firebase_messaging):
+//   - token do dispositivo (guardado em users/{uid}) para receber push
+//   - mensagens recebidas com a app aberta são mostradas como notificação
 // O package timezone serve para agendar na hora certa de Portugal.
 // ============================================================================
 
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
@@ -96,5 +101,32 @@ class NotificationService {
       body: body,
       notificationDetails: _details,
     );
+  }
+
+  // ---------- PUSH (Firebase Cloud Messaging) ----------
+  // Chamado UMA vez no main.dart, depois do init().
+  // Com a app FECHADA ou em segundo plano, o próprio Android mostra a push.
+  // Com a app ABERTA, o Android não mostra nada: somos nós que a mostramos
+  // com uma notificação local.
+  Future<void> initMessaging() async {
+    await FirebaseMessaging.instance.requestPermission();
+    FirebaseMessaging.onMessage.listen((message) {
+      final notification = message.notification;
+      if (notification != null) {
+        showNow(notification.title ?? 'Task Manager', notification.body ?? '');
+      }
+    });
+  }
+
+  // Token que identifica ESTE dispositivo no FCM.
+  // Aparece na consola (Run) para testar no Firebase Console.
+  Future<String?> getToken() async {
+    try {
+      final token = await FirebaseMessaging.instance.getToken();
+      debugPrint('FCM token: $token');
+      return token;
+    } catch (_) {
+      return null; // ex.: sem internet
+    }
   }
 }

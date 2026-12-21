@@ -62,6 +62,18 @@ class FirestoreService {
     }
   }
 
+  // Guarda o token FCM do dispositivo no documento users/{userId}
+  // (merge: só altera este campo, mantém os outros)
+  Future<void> saveFcmToken(String userId, String token) async {
+    try {
+      await _db.collection('users').doc(userId).set({
+        'fcmToken': token,
+      }, SetOptions(merge: true));
+    } on FirebaseException catch (e) {
+      throw _toAppException(e);
+    }
+  }
+
   // ---------- READ (tempo real) ----------
   // Devolve uma STREAM: sempre que o utilizador cria/edita/apaga uma tarefa,
   // a stream emite a nova lista e a UI atualiza-se sozinha.

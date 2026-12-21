@@ -5,6 +5,7 @@
 // AuthService diretamente.
 // Depois de cada login, cria o perfil em users/{uid} no Firestore
 // (só da primeira vez).
+// Também guarda o token FCM (push) no users/{uid}, a cada login.
 // ============================================================================
 
 import 'dart:async';
@@ -33,6 +34,8 @@ class AuthProvider extends ChangeNotifier {
 
   AuthProvider() {
     _user = _authService.currentUser;
+    // Sessão guardada (a app abriu já com login): atualiza o token FCM
+    if (_user != null) _saveFcmToken(_user!.uid);
     // Sempre que o utilizador muda (login, logout, nome), atualiza os ecrãs
     _subscription = _authService.userChanges.listen((user) {
       _user = user;
@@ -158,6 +161,20 @@ class AuthProvider extends ChangeNotifier {
     } catch (_) {
       // Se falhar (ex.: sem internet), o login continua: o perfil é criado
       // no próximo login
+    }
+    // Só DEPOIS do perfil criado, para não criar o users/{uid} só com o token
+    await _saveFcmToken(user.uid);
+  }
+
+  // Guarda o token FCM deste dispositivo em users/{uid}
+  // (é para este token que o Firebase envia as push)
+  Future<void> _saveFcmToken(String uid) async {
+    final token = await NotificationService.instance.getToken();
+    if (token == null) return;
+    try {
+      await _firestoreService.saveFcmToken(uid, token);
+    } catch (_) {
+      // Sem internet: tenta outra vez no próximo login
     }
   }
 

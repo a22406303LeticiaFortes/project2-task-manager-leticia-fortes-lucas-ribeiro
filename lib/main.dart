@@ -32,6 +32,8 @@ void main() async {
   // ao utilizador (obrigatório no Android 13+)
   await NotificationService.instance.init();
   await NotificationService.instance.requestPermission();
+  // Push com o Firebase Cloud Messaging
+  await NotificationService.instance.initMessaging();
 
   runApp(
     // MultiProvider: vários providers no TOPO da árvore, por isso TODOS os
