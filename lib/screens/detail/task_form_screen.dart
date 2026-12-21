@@ -10,7 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/task_model.dart';
-import '../../providers/task_provider.dart';
+import '../../providers/data_provider.dart';
 import '../../utils/helpers.dart';
 import '../../widgets/common/dialogs.dart';
 
@@ -121,11 +121,11 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
 
     try {
       // context.read = acede ao provider SEM ficar a ouvir (só chama um método)
-      final taskProvider = context.read<TaskProvider>();
+      final dataProvider = context.read<DataProvider>();
       // synced: true = gravado no servidor | false = gravado só offline
       final bool synced = _isEditing
-          ? await taskProvider.updateTask(task)
-          : await taskProvider.addTask(task);
+          ? await dataProvider.updateTask(task)
+          : await dataProvider.addTask(task);
 
       // Depois de um await o ecrã pode já ter sido fechado.
       // mounted garante que ainda podemos usar o context.

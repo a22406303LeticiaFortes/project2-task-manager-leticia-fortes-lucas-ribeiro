@@ -12,7 +12,7 @@ import 'package:provider/provider.dart';
 
 import 'firebase_options.dart';
 import 'providers/auth_provider.dart';
-import 'providers/task_provider.dart';
+import 'providers/data_provider.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/home/home_screen.dart';
 import 'widgets/common/loading_indicator.dart';
@@ -29,11 +29,18 @@ void main() async {
 
   runApp(
     // MultiProvider: vários providers no TOPO da árvore, por isso TODOS os
-    // ecrãs conseguem aceder-lhes com context.read / context.watch.
+    // ecrãs conseguem aceder ao AuthProvider (utilizador com login) e ao
+    // DataProvider (tarefas) com context.read / context.watch.
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (context) => AuthProvider()),
-        ChangeNotifierProvider(create: (context) => TaskProvider()),
+        // ProxyProvider: sempre que o AuthProvider muda (login/logout),
+        // passa o UID ao DataProvider, que mostra só as tarefas DESSE
+        // utilizador (users/{uid}/tasks).
+        ChangeNotifierProxyProvider<AuthProvider, DataProvider>(
+          create: (context) => DataProvider(),
+          update: (context, auth, data) => data!..setUser(auth.user?.uid),
+        ),
       ],
       child: const MyApp(),
     ),

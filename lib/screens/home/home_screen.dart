@@ -9,7 +9,7 @@ import 'package:cloud_firestore/cloud_firestore.dart'; // Para FirebaseException
 import 'package:provider/provider.dart';
 
 import '../../models/task_model.dart';
-import '../../providers/task_provider.dart';
+import '../../providers/data_provider.dart';
 import '../../widgets/common/dialogs.dart';
 import '../../widgets/common/error_widget.dart';
 import '../../widgets/specific/task_card.dart';
@@ -19,13 +19,13 @@ import '../detail/task_form_screen.dart';
 import '../profile/profile_screen.dart';
 
 // Stateless: o ecrã não guarda estado próprio, todo o estado (filtros e
-// stream) vive no TaskProvider.
+// stream) vive no DataProvider.
 class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // context.watch = lê o provider E fica a ouvir: quando o provider chama
     // notifyListeners() (ex.: mudar filtro), este build volta a correr.
-    final taskProvider = context.watch<TaskProvider>();
+    final dataProvider = context.watch<DataProvider>();
 
     return Scaffold(
       appBar: AppBar(
@@ -53,11 +53,11 @@ class HomeScreen extends StatelessWidget {
             child: Wrap(
               spacing: 8,
               // Cria um ChoiceChip para cada opção da lista filters
-              children: TaskProvider.filters.map((filter) {
+              children: DataProvider.filters.map((filter) {
                 return ChoiceChip(
                   label: Text(filter),
-                  selected: taskProvider.filter == filter,
-                  onSelected: (_) => taskProvider.setFilter(filter),
+                  selected: dataProvider.filter == filter,
+                  onSelected: (_) => dataProvider.setFilter(filter),
                 );
               }).toList(),
             ),
@@ -73,13 +73,13 @@ class HomeScreen extends StatelessWidget {
                 Text('Category:'),
                 SizedBox(width: 8),
                 DropdownButton<String>(
-                  value: taskProvider.category,
+                  value: dataProvider.category,
                   // Opções: 'All' + as categorias do modelo
                   // (... = spread operator, "espalha" a lista dentro da outra)
-                  items: [TaskProvider.allCategories, ...Task.categories]
+                  items: [DataProvider.allCategories, ...Task.categories]
                       .map((c) => DropdownMenuItem(value: c, child: Text(c)))
                       .toList(),
-                  onChanged: (value) => taskProvider.setCategory(value!),
+                  onChanged: (value) => dataProvider.setCategory(value!),
                 ),
               ],
             ),
@@ -91,7 +91,7 @@ class HomeScreen extends StatelessWidget {
             // StreamBuilder ouve a stream do Firestore e reconstrói a lista
             // sempre que os dados mudam (mesmo se mudarem noutro telemóvel).
             child: StreamBuilder<List<Task>>(
-              stream: taskProvider.tasksStream,
+              stream: dataProvider.tasksStream,
               builder: (context, snapshot) {
                 // 1) A carregar (ainda não chegou o primeiro resultado)
                 if (snapshot.connectionState == ConnectionState.waiting) {
@@ -115,7 +115,7 @@ class HomeScreen extends StatelessWidget {
                 }
 
                 // 3) Dados: aplica o filtro de categoria (feito localmente)
-                final tasks = taskProvider.filterByCategory(
+                final tasks = dataProvider.filterByCategory(
                   snapshot.data ?? [],
                 );
 
@@ -123,8 +123,8 @@ class HomeScreen extends StatelessWidget {
                 //    filtros ou se não existir nenhuma tarefa.
                 if (tasks.isEmpty) {
                   final isFiltered =
-                      taskProvider.filter != 'All' ||
-                      taskProvider.category != TaskProvider.allCategories;
+                      dataProvider.filter != 'All' ||
+                      dataProvider.category != DataProvider.allCategories;
                   return ErrorView(
                     icon: Icons.task_alt,
                     message: isFiltered
@@ -157,7 +157,7 @@ class HomeScreen extends StatelessWidget {
                       // Firestore emite a lista nova automaticamente.
                       onToggle: () async {
                         try {
-                          await taskProvider.toggleComplete(task);
+                          await dataProvider.toggleComplete(task);
                         } on FirebaseException catch (e) {
                           // context.mounted: só mostra o diálogo se o widget
                           // ainda estiver no ecrã depois do await.

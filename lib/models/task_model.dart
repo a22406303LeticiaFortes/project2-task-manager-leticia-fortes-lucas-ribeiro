@@ -2,6 +2,8 @@
 // models/task_model.dart — MODELO DE DADOS
 // Representa UMA tarefa e sabe converter-se de/para o formato do Firestore.
 // Separar o modelo da UI e do serviço = separação de responsabilidades.
+// No Firestore os campos seguem a estrutura do enunciado do Project 2:
+// priority em minúsculas (low/medium/high) e completed (boolean).
 // ============================================================================
 
 import 'package:cloud_firestore/cloud_firestore.dart'; // Para o tipo Timestamp
@@ -57,9 +59,10 @@ class Task {
       dueDate: data['dueDate'] != null
           ? (data['dueDate'] as Timestamp).toDate()
           : DateTime.now(),
-      priority: data['priority'] ?? 'Medium',
+      // No Firestore está em minúsculas ('high'); na app mostramos 'High'
+      priority: _capitalize(data['priority'] ?? 'medium'),
       category: data['category'] ?? 'Other',
-      isCompleted: data['isCompleted'] ?? false,
+      isCompleted: data['completed'] ?? false,
       createdAt: data['createdAt'] != null
           ? (data['createdAt'] as Timestamp).toDate()
           : DateTime.now(),
@@ -74,10 +77,16 @@ class Task {
       'title': title,
       'description': description,
       'dueDate': Timestamp.fromDate(dueDate), // DateTime -> Timestamp
-      'priority': priority,
+      'priority': priority.toLowerCase(), // 'High' -> 'high'
       'category': category,
-      'isCompleted': isCompleted,
+      'completed': isCompleted,
       'createdAt': Timestamp.fromDate(createdAt),
     };
+  }
+
+  // 'high' -> 'High' (primeira letra maiúscula)
+  static String _capitalize(String value) {
+    if (value.isEmpty) return value;
+    return value[0].toUpperCase() + value.substring(1).toLowerCase();
   }
 }

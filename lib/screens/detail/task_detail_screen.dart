@@ -9,7 +9,7 @@ import 'package:cloud_firestore/cloud_firestore.dart'; // Para FirebaseException
 import 'package:provider/provider.dart';
 
 import '../../models/task_model.dart';
-import '../../providers/task_provider.dart';
+import '../../providers/data_provider.dart';
 import '../../utils/helpers.dart';
 import '../../widgets/common/dialogs.dart';
 import '../../widgets/specific/priority_chip.dart';
@@ -64,7 +64,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
     if (!confirmed || !mounted) return;
 
     try {
-      final synced = await context.read<TaskProvider>().deleteTask(_task.id);
+      final synced = await context.read<DataProvider>().deleteTask(_task.id);
       if (!mounted) return; // O ecrã pode ter fechado durante o await
       if (synced) {
         showSuccessSnackBar(context, 'Task deleted.');
@@ -85,7 +85,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
   // ---------- Concluída / Pendente ----------
   Future<void> _toggleComplete() async {
     try {
-      await context.read<TaskProvider>().toggleComplete(_task);
+      await context.read<DataProvider>().toggleComplete(_task);
       // Como a Task é IMUTÁVEL, criamos um objeto novo igual ao anterior
       // mas com isCompleted invertido, e atualizamos o ecrã.
       // (A lista atualiza-se sozinha através da stream do Firestore.)
