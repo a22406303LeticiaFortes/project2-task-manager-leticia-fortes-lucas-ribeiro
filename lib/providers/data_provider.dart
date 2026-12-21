@@ -11,11 +11,14 @@
 import 'dart:async'; // Para StreamSubscription
 
 import 'package:flutter/foundation.dart'; // Contém ChangeNotifier
+import 'package:image_picker/image_picker.dart' show ImageSource;
 
 import '../models/project_model.dart';
 import '../models/task_model.dart';
 import '../services/firestore_service.dart';
 import '../services/notification_service.dart';
+import '../services/native_service.dart';
+import '../services/storage_service.dart';
 import '../utils/constants.dart';
 
 // ChangeNotifier permite avisar os widgets (notifyListeners) quando o estado
@@ -24,6 +27,8 @@ class DataProvider extends ChangeNotifier {
   // Instância do serviço que fala com o Firestore ("_" = privado ao ficheiro)
   final FirestoreService _service = FirestoreService();
   final NotificationService _notifications = NotificationService.instance;
+  final StorageService _storage = StorageService();
+  final NativeService _native = NativeService();
 
   // Opções do filtro de estado mostradas como ChoiceChips na lista
   static const List<String> filters = ['All', 'Pending', 'Completed'];
@@ -37,6 +42,7 @@ class DataProvider extends ChangeNotifier {
   String _category = allCategories;
   String? _projectId; // Filtro por projeto (null = todos os projetos)
   int _limit = AppConstants.pageSize; // Paginação: tarefas carregadas
+  double? _uploadProgress; // Progresso do upload de um anexo (null = nenhum)
   Stream<List<Task>> _tasksStream = const Stream.empty();
 
   // Lista de projetos do utilizador, sempre atualizada (tempo real)
@@ -50,6 +56,7 @@ class DataProvider extends ChangeNotifier {
   String get category => _category;
   String? get projectId => _projectId;
   int get limit => _limit;
+  double? get uploadProgress => _uploadProgress;
   List<Project> get projects => _projects;
   Stream<List<Task>> get tasksStream => _tasksStream;
 
@@ -176,7 +183,14 @@ class DataProvider extends ChangeNotifier {
     return synced;
   }
 
+  // Apagar uma tarefa apaga também os anexos dela no Storage
+  // (o enunciado pede para apagar os ficheiros quando os dados são apagados)
   Future<bool> deleteTask(Task task) async {
+    try {
+      await _storage.deleteFolder(StorageService.taskFolder(_userId!, task.id));
+    } catch (_) {
+      // Sem internet: a tarefa é apagada na mesma
+    }
     final synced = await _service.deleteTask(_userId!, task.id);
     await _cancelReminder(task);
     return synced;
@@ -200,6 +214,43 @@ class DataProvider extends ChangeNotifier {
     try {
       await _notifications.cancelTaskReminder(task);
     } catch (_) {}
+  }
+
+  // ---------- Anexos ----------
+  // 1. câmara/galeria (comprimida)  2. upload com progresso
+  // 3. acrescenta o URL ao array attachments da tarefa
+  // Devolve a tarefa atualizada (ou null se o utilizador cancelar).
+  Future<Task?> addAttachment(Task task, ImageSource source) async {
+    final file = await _native.pickImage(source);
+    if (file == null) return null;
+
+    _uploadProgress = 0;
+    notifyListeners();
+    try {
+      final url = await _storage.uploadImage(
+        StorageService.newAttachmentPath(_userId!, task.id),
+        file,
+        onProgress: (progress) {
+          _uploadProgress = progress;
+          notifyListeners();
+        },
+      );
+      if (url == null) return null;
+      await _service.addAttachment(_userId!, task.id, url);
+      return task.copyWith(attachments: [...task.attachments, url]);
+    } finally {
+      _uploadProgress = null;
+      notifyListeners();
+    }
+  }
+
+  // Remove o anexo da tarefa E apaga o ficheiro do Storage (não fica órfão)
+  Future<Task> removeAttachment(Task task, String url) async {
+    await _service.removeAttachment(_userId!, task.id, url);
+    await _storage.deleteImageByUrl(url);
+    return task.copyWith(
+      attachments: task.attachments.where((u) => u != url).toList(),
+    );
   }
 
   // Marca/desmarca uma subtarefa (transação no FirestoreService).

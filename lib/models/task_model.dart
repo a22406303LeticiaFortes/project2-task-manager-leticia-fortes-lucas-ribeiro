@@ -25,6 +25,7 @@ class Task {
   final String? projectId; // Projeto a que pertence (null = sem projeto)
   final List<Subtask> subtasks; // Passos da tarefa (array no Firestore)
   final DateTime? reminderAt; // Lembrete (notificação local); null = nenhum
+  final List<String> attachments; // URLs das imagens no Firebase Storage
 
   // Opções fixas usadas nos dropdowns do formulário e nos filtros.
   // "static const" = pertencem à classe (não a cada tarefa) e não mudam.
@@ -51,6 +52,7 @@ class Task {
     this.projectId,
     this.subtasks = const [],
     this.reminderAt,
+    this.attachments = const [],
   });
 
   // Progresso das subtarefas, ex.: 2 de 3 feitas
@@ -85,13 +87,18 @@ class Task {
       reminderAt: data['reminderAt'] != null
           ? (data['reminderAt'] as Timestamp).toDate()
           : null,
+      attachments: List<String>.from(data['attachments'] ?? []),
     );
   }
 
   // Cria uma CÓPIA da tarefa alterando só alguns campos.
   // Como a Task é imutável, é assim que "mudamos" uma tarefa
   // (ex.: marcar como concluída sem perder os outros campos).
-  Task copyWith({bool? isCompleted, List<Subtask>? subtasks}) {
+  Task copyWith({
+    bool? isCompleted,
+    List<Subtask>? subtasks,
+    List<String>? attachments,
+  }) {
     return Task(
       id: id,
       title: title,
@@ -104,6 +111,7 @@ class Task {
       projectId: projectId,
       subtasks: subtasks ?? this.subtasks,
       reminderAt: reminderAt,
+      attachments: attachments ?? this.attachments,
     );
   }
 
@@ -125,6 +133,7 @@ class Task {
       'projectId': projectId, // null se a tarefa não tiver projeto
       'subtasks': subtasks.map((s) => s.toMap()).toList(),
       'reminderAt': reminderAt != null ? Timestamp.fromDate(reminderAt!) : null,
+      'attachments': attachments, // Array de URLs do Storage
     };
   }
 

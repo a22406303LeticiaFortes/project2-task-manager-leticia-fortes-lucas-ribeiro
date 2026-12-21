@@ -177,6 +177,8 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
       createdAt: widget.task?.createdAt ?? DateTime.now(),
       projectId: _projectId,
       subtasks: _subtasks,
+      // Os anexos são geridos no ecrã de detalhe: ao editar, mantêm-se
+      attachments: widget.task?.attachments ?? const [],
     );
 
     try {

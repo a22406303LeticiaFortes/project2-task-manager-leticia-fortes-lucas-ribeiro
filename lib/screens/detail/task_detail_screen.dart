@@ -5,6 +5,7 @@
 // ============================================================================
 
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart' show ImageSource;
 import 'package:provider/provider.dart';
 
 import '../../models/subtask_model.dart';
@@ -13,6 +14,7 @@ import '../../providers/data_provider.dart';
 import '../../utils/app_exception.dart';
 import '../../utils/helpers.dart';
 import '../../widgets/common/dialogs.dart';
+import '../../widgets/specific/attachment_grid.dart';
 import '../../widgets/specific/priority_chip.dart';
 import '../../widgets/specific/subtask_list.dart';
 import 'task_form_screen.dart';
@@ -81,6 +83,64 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
     } catch (e) {
       if (!mounted) return;
       showErrorDialog(context, 'An unexpected error occurred');
+    }
+  }
+
+  // ---------- Anexos ----------
+  Future<void> _addAttachment() async {
+    // Pergunta: câmara ou galeria?
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Wrap(
+          children: [
+            ListTile(
+              leading: Icon(Icons.photo_camera),
+              title: Text('Take a photo'),
+              onTap: () => Navigator.pop(context, ImageSource.camera),
+            ),
+            ListTile(
+              leading: Icon(Icons.photo_library),
+              title: Text('Choose from gallery'),
+              onTap: () => Navigator.pop(context, ImageSource.gallery),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (source == null || !mounted) return;
+
+    try {
+      final updated = await context.read<DataProvider>().addAttachment(
+        _task,
+        source,
+      );
+      if (updated == null || !mounted) return;
+      setState(() => _task = updated);
+      showSuccessSnackBar(context, 'Attachment added.');
+    } on AppException catch (e) {
+      if (mounted) showErrorDialog(context, e.message);
+    }
+  }
+
+  Future<void> _removeAttachment(String url) async {
+    final confirmed = await showConfirmDialog(
+      context,
+      title: 'Remove attachment?',
+      message: 'The image will be deleted.',
+      confirmText: 'Remove',
+      confirmColor: Colors.red,
+    );
+    if (!confirmed || !mounted) return;
+
+    try {
+      final updated = await context.read<DataProvider>().removeAttachment(
+        _task,
+        url,
+      );
+      if (mounted) setState(() => _task = updated);
+    } on AppException catch (e) {
+      if (mounted) showErrorDialog(context, e.message);
     }
   }
 
@@ -195,6 +255,15 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
             SizedBox(height: 16),
 
             // ---------- Subtarefas (só se existirem) ----------
+            // ---------- Anexos (imagens no Firebase Storage) ----------
+            AttachmentGrid(
+              urls: _task.attachments,
+              uploadProgress: context.watch<DataProvider>().uploadProgress,
+              onAdd: _addAttachment,
+              onRemove: _removeAttachment,
+            ),
+            SizedBox(height: 16),
+
             if (_task.subtasks.isNotEmpty) ...[
               SubtaskList(subtasks: _task.subtasks, onToggle: _toggleSubtask),
               SizedBox(height: 16),

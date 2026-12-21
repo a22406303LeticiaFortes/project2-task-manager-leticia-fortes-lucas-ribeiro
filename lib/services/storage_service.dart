@@ -19,6 +19,14 @@ class StorageService {
   // Caminho da foto de perfil (é sempre o mesmo: a nova substitui a antiga)
   static String avatarPath(String userId) => 'users/$userId/profile/avatar.jpg';
 
+  // Pasta dos anexos de uma tarefa
+  static String taskFolder(String userId, String taskId) =>
+      'users/$userId/tasks/$taskId';
+
+  // Caminho de um anexo novo (nome = data/hora, para não repetir)
+  static String newAttachmentPath(String userId, String taskId) =>
+      '${taskFolder(userId, taskId)}/${DateTime.now().millisecondsSinceEpoch}.jpg';
+
   // Envia um ficheiro e devolve o URL de download (para mostrar na UI).
   // onProgress recebe valores de 0.0 a 1.0 (para a barra de progresso).
   Future<String?> uploadImage(
@@ -53,6 +61,23 @@ class StorageService {
 
   // Apaga um ficheiro pelo caminho (ex.: a foto de perfil)
   Future<void> deleteImage(String path) => _delete(_storage.ref(path));
+
+  // Apaga um ficheiro a partir do URL de download (ex.: um anexo)
+  Future<void> deleteImageByUrl(String url) =>
+      _delete(_storage.refFromURL(url));
+
+  // Apaga TODOS os ficheiros de uma pasta (ex.: anexos de uma tarefa
+  // apagada). Assim não ficam ficheiros "órfãos" no Storage.
+  Future<void> deleteFolder(String path) async {
+    try {
+      final files = await _listAllFiles(_storage.ref(path));
+      for (final file in files) {
+        await _delete(file);
+      }
+    } on FirebaseException catch (e) {
+      throw AppException(_message(e, 'delete the files'));
+    }
+  }
 
   // URLs de todas as imagens do utilizador (exemplo do enunciado)
   Future<List<String>> getUserImages(String userId) async {

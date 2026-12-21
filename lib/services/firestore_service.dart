@@ -151,6 +151,22 @@ class FirestoreService {
   Future<bool> deleteTask(String userId, String taskId) =>
       _write(_tasks(userId).doc(taskId).delete());
 
+  // ---------- ANEXOS ----------
+  // arrayUnion / arrayRemove alteram só o array, sem reescrever a tarefa
+  Future<bool> addAttachment(String userId, String taskId, String url) =>
+      _write(
+        _tasks(userId).doc(taskId).update({
+          'attachments': FieldValue.arrayUnion([url]),
+        }),
+      );
+
+  Future<bool> removeAttachment(String userId, String taskId, String url) =>
+      _write(
+        _tasks(userId).doc(taskId).update({
+          'attachments': FieldValue.arrayRemove([url]),
+        }),
+      );
+
   // ---------- Marcar como concluída / pendente ----------
   // Atualiza APENAS o campo completed (mais eficiente que reescrever tudo).
   Future<bool> toggleComplete(String userId, Task task) => _write(
