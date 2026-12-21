@@ -3,6 +3,8 @@
 // Guarda o utilizador atual e se há um pedido a decorrer (isLoading).
 // Os ecrãs usam context.read/watch<AuthProvider>() em vez de chamar o
 // AuthService diretamente.
+// Depois de cada login, cria o perfil em users/{uid} no Firestore
+// (só da primeira vez).
 // ============================================================================
 
 import 'dart:async';
@@ -10,10 +12,13 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart' show User;
 import 'package:flutter/foundation.dart';
 
+import '../models/user_model.dart';
 import '../services/auth_service.dart';
+import '../services/firestore_service.dart';
 
 class AuthProvider extends ChangeNotifier {
   final AuthService _authService = AuthService();
+  final FirestoreService _firestoreService = FirestoreService();
 
   StreamSubscription<User?>? _subscription;
   User? _user;
@@ -32,8 +37,10 @@ class AuthProvider extends ChangeNotifier {
   bool get isLoading => _isLoading;
 
   // Método de login do utilizador, para mostrar no perfil (como no Lab 6)
-  String get providerName {
-    for (final provider in _user?.providerData ?? []) {
+  String get providerName => _providerNameOf(_user);
+
+  static String _providerNameOf(User? user) {
+    for (final provider in user?.providerData ?? []) {
       if (provider.providerId == 'google.com') return 'Google';
       if (provider.providerId == 'password') return 'Email/Password';
     }
@@ -44,17 +51,25 @@ class AuthProvider extends ChangeNotifier {
   Stream<User?> get authStateChanges => _authService.authStateChanges;
 
   Future<void> signIn(String email, String password) {
-    return _run(() => _authService.signInWithEmail(email, password));
+    return _run(() async {
+      await _authService.signInWithEmail(email, password);
+      await _createProfile();
+    });
   }
 
   Future<void> signUp(String name, String email, String password) {
-    return _run(
-      () => _authService.signUpWithEmail(email, password, displayName: name),
-    );
+    return _run(() async {
+      await _authService.signUpWithEmail(email, password, displayName: name);
+      await _createProfile(displayName: name);
+    });
   }
 
   Future<void> signInWithGoogle() {
-    return _run(() => _authService.signInWithGoogle());
+    return _run(() async {
+      final credential = await _authService.signInWithGoogle();
+      // null = o utilizador fechou a janela do Google
+      if (credential != null) await _createProfile();
+    });
   }
 
   Future<void> sendPasswordReset(String email) {
@@ -71,6 +86,27 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> signOut() => _authService.signOut();
+
+  // Cria o documento users/{uid} da primeira vez que o utilizador entra
+  Future<void> _createProfile({String? displayName}) async {
+    final user = _authService.currentUser;
+    if (user == null) return;
+    try {
+      await _firestoreService.createUserProfileIfNeeded(
+        UserModel(
+          uid: user.uid,
+          email: user.email ?? '',
+          displayName: displayName ?? user.displayName ?? '',
+          photoUrl: user.photoURL ?? '',
+          provider: _providerNameOf(user),
+          createdAt: DateTime.now(),
+        ),
+      );
+    } catch (_) {
+      // Se falhar (ex.: sem internet), o login continua: o perfil é criado
+      // no próximo login
+    }
+  }
 
   // Liga o isLoading enquanto o pedido decorre (o botão mostra o spinner)
   Future<void> _run(Future<void> Function() action) async {
