@@ -7,12 +7,14 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../models/subtask_model.dart';
 import '../../models/task_model.dart';
 import '../../providers/data_provider.dart';
 import '../../utils/app_exception.dart';
 import '../../utils/helpers.dart';
 import '../../widgets/common/dialogs.dart';
 import '../../widgets/specific/priority_chip.dart';
+import '../../widgets/specific/subtask_list.dart';
 import 'task_form_screen.dart';
 
 // Stateful porque o ecrã tem de se atualizar depois de editar ou de
@@ -76,6 +78,24 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
     } on AppException catch (e) {
       if (!mounted) return;
       showErrorDialog(context, 'Failed to delete task: ${e.message}');
+    } catch (e) {
+      if (!mounted) return;
+      showErrorDialog(context, 'An unexpected error occurred');
+    }
+  }
+
+  // ---------- Subtarefa feita / por fazer ----------
+  Future<void> _toggleSubtask(Subtask subtask) async {
+    try {
+      final updated = await context.read<DataProvider>().toggleSubtask(
+        _task,
+        subtask.id,
+      );
+      if (!mounted) return;
+      setState(() => _task = updated); // Atualiza a barra de progresso
+    } on AppException catch (e) {
+      if (!mounted) return;
+      showErrorDialog(context, e.message);
     } catch (e) {
       if (!mounted) return;
       showErrorDialog(context, 'An unexpected error occurred');
@@ -165,7 +185,13 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
               'Created',
               formatDate(_task.createdAt),
             ),
-            SizedBox(height: 24),
+            SizedBox(height: 16),
+
+            // ---------- Subtarefas (só se existirem) ----------
+            if (_task.subtasks.isNotEmpty) ...[
+              SubtaskList(subtasks: _task.subtasks, onToggle: _toggleSubtask),
+              SizedBox(height: 16),
+            ],
 
             // ---------- Botão concluir / reabrir ----------
             SizedBox(

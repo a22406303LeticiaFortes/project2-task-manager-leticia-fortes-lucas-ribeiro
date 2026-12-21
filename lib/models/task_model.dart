@@ -8,6 +8,8 @@
 
 import 'package:cloud_firestore/cloud_firestore.dart'; // Para o tipo Timestamp
 
+import 'subtask_model.dart';
+
 class Task {
   // Todos os campos são "final": a Task é IMUTÁVEL.
   // Para alterar uma tarefa criamos um objeto novo (ver detail_screen).
@@ -21,6 +23,7 @@ class Task {
   final bool isCompleted;
   final DateTime createdAt;
   final String? projectId; // Projeto a que pertence (null = sem projeto)
+  final List<Subtask> subtasks; // Passos da tarefa (array no Firestore)
 
   // Opções fixas usadas nos dropdowns do formulário e nos filtros.
   // "static const" = pertencem à classe (não a cada tarefa) e não mudam.
@@ -45,7 +48,11 @@ class Task {
     this.isCompleted = false,
     required this.createdAt,
     this.projectId,
+    this.subtasks = const [],
   });
+
+  // Progresso das subtarefas, ex.: 2 de 3 feitas
+  int get doneSubtasks => subtasks.where((s) => s.done).length;
 
   // FIRESTORE -> DART
   // "factory" = construtor que pode fazer lógica antes de criar o objeto.
@@ -69,13 +76,17 @@ class Task {
           ? (data['createdAt'] as Timestamp).toDate()
           : DateTime.now(),
       projectId: data['projectId'],
+      // Cada elemento do array é um Map -> converte para Subtask
+      subtasks: (data['subtasks'] as List<dynamic>? ?? [])
+          .map((s) => Subtask.fromMap(Map<String, dynamic>.from(s as Map)))
+          .toList(),
     );
   }
 
   // Cria uma CÓPIA da tarefa alterando só alguns campos.
   // Como a Task é imutável, é assim que "mudamos" uma tarefa
   // (ex.: marcar como concluída sem perder os outros campos).
-  Task copyWith({bool? isCompleted}) {
+  Task copyWith({bool? isCompleted, List<Subtask>? subtasks}) {
     return Task(
       id: id,
       title: title,
@@ -86,6 +97,7 @@ class Task {
       isCompleted: isCompleted ?? this.isCompleted,
       createdAt: createdAt,
       projectId: projectId,
+      subtasks: subtasks ?? this.subtasks,
     );
   }
 
@@ -102,6 +114,7 @@ class Task {
       'completed': isCompleted,
       'createdAt': Timestamp.fromDate(createdAt),
       'projectId': projectId, // null se a tarefa não tiver projeto
+      'subtasks': subtasks.map((s) => s.toMap()).toList(),
     };
   }
 

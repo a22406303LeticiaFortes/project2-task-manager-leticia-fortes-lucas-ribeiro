@@ -47,9 +47,11 @@ class TaskCard extends StatelessWidget {
           ),
         ),
         // Categoria + data; acrescenta "(overdue)" a vermelho se estiver atrasada
+        // e, se tiver subtarefas, o progresso (ex.: 1/3)
         subtitle: Text(
           '${task.category} • Due ${formatDate(task.dueDate)}'
-              '${isOverdue ? ' (overdue)' : ''}',
+              '${isOverdue ? ' (overdue)' : ''}'
+              '${task.subtasks.isEmpty ? '' : ' • ${task.doneSubtasks}/${task.subtasks.length}'}',
           style: TextStyle(color: isOverdue ? Colors.red : null),
         ),
         trailing: PriorityChip(priority: task.priority),

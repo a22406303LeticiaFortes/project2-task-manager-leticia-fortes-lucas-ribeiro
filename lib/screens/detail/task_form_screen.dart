@@ -9,6 +9,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../models/subtask_model.dart';
 import '../../models/task_model.dart';
 import '../../providers/data_provider.dart';
 import '../../utils/app_exception.dart';
@@ -33,12 +34,14 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
   // Controllers leem/escrevem o texto dos TextFormField
   final _titleController = TextEditingController();
   final _descriptionController = TextEditingController();
+  final _subtaskController = TextEditingController();
 
   // ---------- Estado local do formulário (gerido com setState) ----------
   DateTime? _dueDate; // "?" = pode ser null (ainda não escolhida)
   String _priority = 'Medium';
   String _category = 'University';
   String? _projectId; // null = sem projeto
+  List<Subtask> _subtasks = []; // Subtarefas da tarefa
   bool _isSaving = false; // true enquanto grava -> desativa botões
 
   // Getter de conveniência para saber em que modo estamos
@@ -56,6 +59,7 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
       _priority = task.priority;
       _category = task.category;
       _projectId = task.projectId;
+      _subtasks = List.of(task.subtasks); // Cópia para poder alterar
     }
   }
 
@@ -64,6 +68,7 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
     // Liberta os controllers quando o ecrã é fechado (evita memory leaks)
     _titleController.dispose();
     _descriptionController.dispose();
+    _subtaskController.dispose();
     super.dispose();
   }
 
@@ -79,6 +84,22 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
     if (picked != null) {
       setState(() => _dueDate = picked); // Redesenha o botão com a data
     }
+  }
+
+  // Acrescenta uma subtarefa à lista (ainda não grava: só no "Save")
+  void _addSubtask() {
+    final title = _subtaskController.text.trim();
+    if (title.isEmpty) return;
+    setState(() {
+      _subtasks.add(
+        Subtask(
+          // id único dentro da tarefa (data/hora em microssegundos)
+          id: DateTime.now().microsecondsSinceEpoch.toString(),
+          title: title,
+        ),
+      );
+      _subtaskController.clear();
+    });
   }
 
   // Valida, (confirma) e grava a tarefa
@@ -119,6 +140,7 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
       isCompleted: widget.task?.isCompleted ?? false,
       createdAt: widget.task?.createdAt ?? DateTime.now(),
       projectId: _projectId,
+      subtasks: _subtasks,
     );
 
     try {
@@ -277,7 +299,7 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
                         child: Text('No project'),
                       ),
                       ...projects.map(
-                        (p) => DropdownMenuItem<String?>(
+                            (p) => DropdownMenuItem<String?>(
                           value: p.id,
                           child: Text(p.name),
                         ),
@@ -286,6 +308,44 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
                     onChanged: (value) => setState(() => _projectId = value),
                   );
                 },
+              ),
+              SizedBox(height: 16),
+
+              // ---------- Subtarefas ----------
+              Text('Subtasks', style: TextStyle(fontWeight: FontWeight.bold)),
+              // Lista das subtarefas já adicionadas (com botão para remover)
+              ..._subtasks.map(
+                    (subtask) => ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(
+                    subtask.done
+                        ? Icons.check_box
+                        : Icons.check_box_outline_blank,
+                  ),
+                  title: Text(subtask.title),
+                  trailing: IconButton(
+                    icon: Icon(Icons.close),
+                    tooltip: 'Remove subtask',
+                    onPressed: () => setState(() => _subtasks.remove(subtask)),
+                  ),
+                ),
+              ),
+              // Campo para escrever uma subtarefa nova + botão adicionar
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _subtaskController,
+                      decoration: InputDecoration(hintText: 'New subtask'),
+                      onSubmitted: (_) => _addSubtask(),
+                    ),
+                  ),
+                  IconButton(
+                    icon: Icon(Icons.add),
+                    tooltip: 'Add subtask',
+                    onPressed: _addSubtask,
+                  ),
+                ],
               ),
               SizedBox(height: 24),
 
@@ -299,10 +359,10 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
                 // Mostra um spinner em vez do texto enquanto grava
                 child: _isSaving
                     ? SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
+                  height: 20,
+                  width: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
                     : Text(_isEditing ? 'Save Changes' : 'Add Task'),
               ),
               SizedBox(height: 8),

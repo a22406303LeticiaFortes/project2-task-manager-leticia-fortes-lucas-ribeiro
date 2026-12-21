@@ -13,6 +13,7 @@ import 'dart:async'; // Para TimeoutException
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/project_model.dart';
+import '../models/subtask_model.dart';
 import '../models/task_model.dart';
 import '../models/user_model.dart';
 import '../utils/app_exception.dart';
@@ -104,6 +105,50 @@ class FirestoreService {
     _tasks(userId).doc(task.id).update({'completed': !task.isCompleted}),
   );
 
+  // ---------- SUBTAREFAS (TRANSAÇÃO) ----------
+  // Marca/desmarca uma subtarefa com uma TRANSAÇÃO:
+  //   1. lê a versão MAIS RECENTE da tarefa no servidor
+  //   2. inverte a subtarefa
+  //   3. atualiza 'completed' (concluída quando TODAS estão feitas)
+  // Se outro dispositivo alterar a tarefa ao mesmo tempo, o Firestore
+  // repete a transação com os dados novos -> nunca se perdem alterações.
+  // Devolve a tarefa atualizada (para o ecrã se atualizar).
+  Future<Task> toggleSubtask(
+      String userId,
+      String taskId,
+      String subtaskId,
+      ) async {
+    final ref = _tasks(userId).doc(taskId);
+    try {
+      return await _db
+          .runTransaction((transaction) async {
+        final snapshot = await transaction.get(ref);
+        if (!snapshot.exists) {
+          throw AppException('This task no longer exists.');
+        }
+        final task = Task.fromFirestore(snapshot.data()!, snapshot.id);
+        final List<Subtask> subtasks = task.subtasks
+            .map((s) => s.id == subtaskId ? s.copyWith(done: !s.done) : s)
+            .toList();
+        final allDone = subtasks.every((s) => s.done);
+
+        transaction.update(ref, {
+          'subtasks': subtasks.map((s) => s.toMap()).toList(),
+          'completed': allDone,
+        });
+        return task.copyWith(subtasks: subtasks, isCompleted: allDone);
+      })
+          .timeout(_timeout);
+    } on TimeoutException {
+      // As transações precisam do servidor (não funcionam offline)
+      throw AppException(
+        'You are offline. Subtasks can only be updated with internet.',
+      );
+    } on FirebaseException catch (e) {
+      throw _toAppException(e);
+    }
+  }
+
   // ---------- PROJETOS ----------
   // Lista de projetos em tempo real, ordenada pelo nome
   Stream<List<Project>> getProjects(String userId) {
@@ -111,13 +156,13 @@ class FirestoreService {
         .orderBy('name')
         .snapshots()
         .handleError((Object error) {
-          throw _toAppException(error);
-        })
+      throw _toAppException(error);
+    })
         .map(
           (snapshot) => snapshot.docs
-              .map((doc) => Project.fromFirestore(doc.data(), doc.id))
-              .toList(),
-        );
+          .map((doc) => Project.fromFirestore(doc.data(), doc.id))
+          .toList(),
+    );
   }
 
   Future<bool> addProject(String userId, Project project) =>

@@ -79,7 +79,7 @@ class DataProvider extends ChangeNotifier {
     final userId = _userId;
     if (userId == null) return;
     _projectsSubscription = _service.getProjects(userId).listen(
-      (projects) {
+          (projects) {
         _projects = projects;
         notifyListeners();
       },
@@ -149,6 +149,11 @@ class DataProvider extends ChangeNotifier {
       _service.deleteTask(_userId!, taskId);
   Future<bool> toggleComplete(Task task) =>
       _service.toggleComplete(_userId!, task);
+
+  // Marca/desmarca uma subtarefa (transação no FirestoreService).
+  // Devolve a tarefa atualizada para o ecrã de detalhe.
+  Future<Task> toggleSubtask(Task task, String subtaskId) =>
+      _service.toggleSubtask(_userId!, task.id, subtaskId);
 
   // ---------- Projetos ----------
   Future<bool> addProject(Project project) =>
