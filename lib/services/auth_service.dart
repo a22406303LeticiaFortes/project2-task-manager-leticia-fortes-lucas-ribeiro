@@ -25,10 +25,10 @@ class AuthService {
 
   // Assinaturas iguais às do exemplo do enunciado (AuthService)
   Future<UserCredential?> signUpWithEmail(
-      String email,
-      String password, {
-        String? displayName,
-      }) async {
+    String email,
+    String password, {
+    String? displayName,
+  }) async {
     try {
       final credential = await _auth.createUserWithEmailAndPassword(
         email: email.trim(),
@@ -67,7 +67,7 @@ class AuthService {
 
       // 2. Vai buscar os tokens dessa conta
       final GoogleSignInAuthentication googleAuth =
-      await googleUser.authentication;
+          await googleUser.authentication;
 
       // 3. Cria a credencial do Firebase com esses tokens
       final credential = GoogleAuthProvider.credential(

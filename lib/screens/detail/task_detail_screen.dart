@@ -86,21 +86,10 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
   Future<void> _toggleComplete() async {
     try {
       await context.read<DataProvider>().toggleComplete(_task);
-      // Como a Task é IMUTÁVEL, criamos um objeto novo igual ao anterior
-      // mas com isCompleted invertido, e atualizamos o ecrã.
+      // Como a Task é IMUTÁVEL, criamos uma cópia com isCompleted
+      // invertido (copyWith mantém os outros campos, incluindo o projeto).
       // (A lista atualiza-se sozinha através da stream do Firestore.)
-      setState(() {
-        _task = Task(
-          id: _task.id,
-          title: _task.title,
-          description: _task.description,
-          dueDate: _task.dueDate,
-          priority: _task.priority,
-          category: _task.category,
-          isCompleted: !_task.isCompleted,
-          createdAt: _task.createdAt,
-        );
-      });
+      setState(() => _task = _task.copyWith(isCompleted: !_task.isCompleted));
     } on AppException catch (e) {
       if (!mounted) return;
       showErrorDialog(context, 'Failed to update task: ${e.message}');
@@ -165,6 +154,12 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
               formatDate(_task.dueDate),
             ),
             _buildInfoRow(Icons.folder, 'Category', _task.category),
+            _buildInfoRow(
+              Icons.folder_copy,
+              'Project',
+              context.watch<DataProvider>().projectById(_task.projectId)?.name ??
+                  'No project',
+            ),
             _buildInfoRow(
               Icons.access_time,
               'Created',

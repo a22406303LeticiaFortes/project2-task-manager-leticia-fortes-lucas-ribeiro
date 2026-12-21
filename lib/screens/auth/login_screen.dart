@@ -40,9 +40,9 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!_formKey.currentState!.validate()) return;
     try {
       await context.read<AuthProvider>().signIn(
-        _emailController.text,
-        _passwordController.text,
-      );
+            _emailController.text,
+            _passwordController.text,
+          );
     } catch (e) {
       // mounted: só mostra o erro se o ecrã ainda existir
       if (mounted) showErrorDialog(context, e.toString());
@@ -107,7 +107,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             ? Icons.visibility
                             : Icons.visibility_off),
                         onPressed: () => setState(
-                                () => _obscurePassword = !_obscurePassword),
+                            () => _obscurePassword = !_obscurePassword),
                       ),
                     ),
                     validator: Validators.password,

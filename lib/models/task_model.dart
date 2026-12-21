@@ -20,6 +20,7 @@ class Task {
   final String category; // 'University' | 'Personal' | 'Work' | 'Other'
   final bool isCompleted;
   final DateTime createdAt;
+  final String? projectId; // Projeto a que pertence (null = sem projeto)
 
   // Opções fixas usadas nos dropdowns do formulário e nos filtros.
   // "static const" = pertencem à classe (não a cada tarefa) e não mudam.
@@ -43,6 +44,7 @@ class Task {
     required this.category,
     this.isCompleted = false,
     required this.createdAt,
+    this.projectId,
   });
 
   // FIRESTORE -> DART
@@ -66,6 +68,24 @@ class Task {
       createdAt: data['createdAt'] != null
           ? (data['createdAt'] as Timestamp).toDate()
           : DateTime.now(),
+      projectId: data['projectId'],
+    );
+  }
+
+  // Cria uma CÓPIA da tarefa alterando só alguns campos.
+  // Como a Task é imutável, é assim que "mudamos" uma tarefa
+  // (ex.: marcar como concluída sem perder os outros campos).
+  Task copyWith({bool? isCompleted}) {
+    return Task(
+      id: id,
+      title: title,
+      description: description,
+      dueDate: dueDate,
+      priority: priority,
+      category: category,
+      isCompleted: isCompleted ?? this.isCompleted,
+      createdAt: createdAt,
+      projectId: projectId,
     );
   }
 
@@ -81,6 +101,7 @@ class Task {
       'category': category,
       'completed': isCompleted,
       'createdAt': Timestamp.fromDate(createdAt),
+      'projectId': projectId, // null se a tarefa não tiver projeto
     };
   }
 

@@ -8,8 +8,11 @@
 // mostra as tarefas DESSE utilizador.
 // ============================================================================
 
+import 'dart:async'; // Para StreamSubscription
+
 import 'package:flutter/foundation.dart'; // Contém ChangeNotifier
 
+import '../models/project_model.dart';
 import '../models/task_model.dart';
 import '../services/firestore_service.dart';
 
@@ -29,14 +32,29 @@ class DataProvider extends ChangeNotifier {
   String? _userId; // UID do utilizador com login (null = ninguém)
   String _filter = 'All';
   String _category = allCategories;
+  String? _projectId; // Filtro por projeto (null = todos os projetos)
   Stream<List<Task>> _tasksStream = const Stream.empty();
+
+  // Lista de projetos do utilizador, sempre atualizada (tempo real)
+  List<Project> _projects = [];
+  StreamSubscription<List<Project>>? _projectsSubscription;
 
   // ---------- Getters públicos (só leitura) ----------
   // A UI lê o estado mas só o altera através dos métodos abaixo
   // (encapsulamento).
   String get filter => _filter;
   String get category => _category;
+  String? get projectId => _projectId;
+  List<Project> get projects => _projects;
   Stream<List<Task>> get tasksStream => _tasksStream;
+
+  // Procura um projeto pelo id (null se não existir)
+  Project? projectById(String? id) {
+    for (final project in _projects) {
+      if (project.id == id) return project;
+    }
+    return null;
+  }
 
   // Chamado pelo main.dart (ChangeNotifierProxyProvider) sempre que o
   // AuthProvider muda. Se mudou de utilizador, começa uma stream nova
@@ -46,10 +64,27 @@ class DataProvider extends ChangeNotifier {
     _userId = userId;
     _filter = 'All';
     _category = allCategories;
+    _projectId = null;
     _tasksStream = _buildStream();
+    _listenToProjects();
     // Avisa a UI só DEPOIS do build atual (este método corre dentro do
     // update do ProxyProvider, onde não se pode chamar notifyListeners)
     Future.microtask(notifyListeners);
+  }
+
+  // Começa a ouvir os projetos do utilizador atual (e pára os do anterior)
+  void _listenToProjects() {
+    _projectsSubscription?.cancel();
+    _projects = [];
+    final userId = _userId;
+    if (userId == null) return;
+    _projectsSubscription = _service.getProjects(userId).listen(
+      (projects) {
+        _projects = projects;
+        notifyListeners();
+      },
+      onError: (_) {}, // Sem projetos se houver erro (ex.: offline)
+    );
   }
 
   // Cria a query no Firestore conforme o filtro de ESTADO
@@ -81,6 +116,19 @@ class DataProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  // Muda o filtro de PROJETO (também aplicado localmente)
+  void setProject(String? projectId) {
+    _projectId = projectId;
+    notifyListeners();
+  }
+
+  // Aplica os filtros locais: categoria e projeto
+  List<Task> filterTasks(List<Task> tasks) {
+    final byCategory = filterByCategory(tasks);
+    if (_projectId == null) return byCategory;
+    return byCategory.where((task) => task.projectId == _projectId).toList();
+  }
+
   // Filtro de categoria feito no CLIENTE (na lista que já veio do Firestore).
   // Porquê? Combinar dois where (completed + category) com orderBy
   // exigiria índices compostos no Firestore. Filtrar localmente é simples e,
@@ -101,4 +149,20 @@ class DataProvider extends ChangeNotifier {
       _service.deleteTask(_userId!, taskId);
   Future<bool> toggleComplete(Task task) =>
       _service.toggleComplete(_userId!, task);
+
+  // ---------- Projetos ----------
+  Future<bool> addProject(Project project) =>
+      _service.addProject(_userId!, project);
+
+  Future<bool> deleteProject(String projectId) {
+    // Se o filtro estava neste projeto, volta a mostrar todos
+    if (_projectId == projectId) setProject(null);
+    return _service.deleteProject(_userId!, projectId);
+  }
+
+  @override
+  void dispose() {
+    _projectsSubscription?.cancel();
+    super.dispose();
+  }
 }

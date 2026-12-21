@@ -38,6 +38,7 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
   DateTime? _dueDate; // "?" = pode ser null (ainda não escolhida)
   String _priority = 'Medium';
   String _category = 'University';
+  String? _projectId; // null = sem projeto
   bool _isSaving = false; // true enquanto grava -> desativa botões
 
   // Getter de conveniência para saber em que modo estamos
@@ -54,6 +55,7 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
       _dueDate = task.dueDate;
       _priority = task.priority;
       _category = task.category;
+      _projectId = task.projectId;
     }
   }
 
@@ -116,6 +118,7 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
       category: _category,
       isCompleted: widget.task?.isCompleted ?? false,
       createdAt: widget.task?.createdAt ?? DateTime.now(),
+      projectId: _projectId,
     );
 
     try {
@@ -252,6 +255,37 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
                     .map((c) => DropdownMenuItem(value: c, child: Text(c)))
                     .toList(),
                 onChanged: (value) => setState(() => _category = value!),
+              ),
+              SizedBox(height: 16),
+
+              // ---------- Projeto (opcional) ----------
+              Builder(
+                builder: (context) {
+                  final projects = context.watch<DataProvider>().projects;
+                  // Se o projeto da tarefa foi apagado, mostra "No project"
+                  final exists = projects.any((p) => p.id == _projectId);
+                  return DropdownButtonFormField<String?>(
+                    initialValue: exists ? _projectId : null,
+                    decoration: InputDecoration(
+                      labelText: 'Project',
+                      border: OutlineInputBorder(),
+                      prefixIcon: Icon(Icons.folder_copy),
+                    ),
+                    items: [
+                      DropdownMenuItem<String?>(
+                        value: null,
+                        child: Text('No project'),
+                      ),
+                      ...projects.map(
+                        (p) => DropdownMenuItem<String?>(
+                          value: p.id,
+                          child: Text(p.name),
+                        ),
+                      ),
+                    ],
+                    onChanged: (value) => setState(() => _projectId = value),
+                  );
+                },
               ),
               SizedBox(height: 24),
 

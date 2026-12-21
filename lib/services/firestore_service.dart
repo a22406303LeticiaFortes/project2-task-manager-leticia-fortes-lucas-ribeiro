@@ -12,6 +12,7 @@ import 'dart:async'; // Para TimeoutException
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../models/project_model.dart';
 import '../models/task_model.dart';
 import '../models/user_model.dart';
 import '../utils/app_exception.dart';
@@ -23,6 +24,10 @@ class FirestoreService {
   // users/{userId}/tasks (cada documento = uma tarefa).
   CollectionReference<Map<String, dynamic>> _tasks(String userId) =>
       _db.collection('users').doc(userId).collection('tasks');
+
+  // Projetos do utilizador: users/{userId}/projects
+  CollectionReference<Map<String, dynamic>> _projects(String userId) =>
+      _db.collection('users').doc(userId).collection('projects');
 
   // ---------- PERFIL DO UTILIZADOR (users/{userId}) ----------
   // Cria o documento do perfil só da primeira vez (como no Lab 6, Task 6).
@@ -98,6 +103,47 @@ class FirestoreService {
   Future<bool> toggleComplete(String userId, Task task) => _write(
     _tasks(userId).doc(task.id).update({'completed': !task.isCompleted}),
   );
+
+  // ---------- PROJETOS ----------
+  // Lista de projetos em tempo real, ordenada pelo nome
+  Stream<List<Project>> getProjects(String userId) {
+    return _projects(userId)
+        .orderBy('name')
+        .snapshots()
+        .handleError((Object error) {
+          throw _toAppException(error);
+        })
+        .map(
+          (snapshot) => snapshot.docs
+              .map((doc) => Project.fromFirestore(doc.data(), doc.id))
+              .toList(),
+        );
+  }
+
+  Future<bool> addProject(String userId, Project project) =>
+      _write(_projects(userId).add(project.toFirestore()));
+
+  // Apagar um projeto com um BATCH WRITE (várias operações de uma vez):
+  //   1. apaga o documento do projeto
+  //   2. tira o projectId de todas as tarefas desse projeto
+  // O batch é atómico: ou são feitas TODAS as operações ou nenhuma,
+  // por isso nunca ficam tarefas a apontar para um projeto apagado.
+  Future<bool> deleteProject(String userId, String projectId) async {
+    try {
+      final tasksOfProject = await _tasks(
+        userId,
+      ).where('projectId', isEqualTo: projectId).get();
+
+      final batch = _db.batch();
+      for (final doc in tasksOfProject.docs) {
+        batch.update(doc.reference, {'projectId': null});
+      }
+      batch.delete(_projects(userId).doc(projectId));
+      return await _write(batch.commit());
+    } on FirebaseException catch (e) {
+      throw _toAppException(e);
+    }
+  }
 
   // Método auxiliar partilhado por todas as escritas.
   // O Firestore tem persistência offline: a escrita fica logo guardada no
