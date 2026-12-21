@@ -9,12 +9,15 @@ plugins {
 
 android {
     namespace = "com.example.task_manager_lf_lr"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications exige compileSdk 37
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // Necessário para o flutter_local_notifications (agendamentos)
+        isCoreLibraryDesugaringEnabled = true
     }
 
     defaultConfig {
@@ -49,4 +52,9 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    // Necessário para o flutter_local_notifications (agendamentos)
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

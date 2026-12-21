@@ -14,4 +14,7 @@ class AppConstants {
   // Imagens: tamanho máximo (px) e qualidade JPEG (compressão antes do upload)
   static const double maxImageSize = 1024;
   static const int imageQuality = 70;
+
+  // Notificações: fuso horário usado para agendar os lembretes
+  static const String timeZone = 'Europe/Lisbon';
 }

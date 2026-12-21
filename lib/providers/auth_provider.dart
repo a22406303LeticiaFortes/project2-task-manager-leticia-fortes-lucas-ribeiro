@@ -17,6 +17,7 @@ import '../models/user_model.dart';
 import '../services/auth_service.dart';
 import '../services/firestore_service.dart';
 import '../services/native_service.dart';
+import '../services/notification_service.dart';
 import '../services/storage_service.dart';
 
 class AuthProvider extends ChangeNotifier {
@@ -92,7 +93,11 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> signOut() => _authService.signOut();
+  // Ao sair, cancela os lembretes (não aparecem ao próximo utilizador)
+  Future<void> signOut() async {
+    await NotificationService.instance.cancelAll();
+    await _authService.signOut();
+  }
 
   // ---------- FOTO DE PERFIL ----------
   // 1. câmara/galeria (já comprimida)  2. upload para o Storage com progresso

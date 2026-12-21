@@ -38,6 +38,7 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
 
   // ---------- Estado local do formulário (gerido com setState) ----------
   DateTime? _dueDate; // "?" = pode ser null (ainda não escolhida)
+  DateTime? _reminderAt; // Lembrete opcional (data + hora)
   String _priority = 'Medium';
   String _category = 'University';
   String? _projectId; // null = sem projeto
@@ -56,6 +57,7 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
       _titleController.text = task.title;
       _descriptionController.text = task.description;
       _dueDate = task.dueDate;
+      _reminderAt = task.reminderAt;
       _priority = task.priority;
       _category = task.category;
       _projectId = task.projectId;
@@ -84,6 +86,39 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
     if (picked != null) {
       setState(() => _dueDate = picked); // Redesenha o botão com a data
     }
+  }
+
+  // Escolhe a data e depois a hora do lembrete
+  Future<void> _pickReminder() async {
+    final now = DateTime.now();
+    final date = await showDatePicker(
+      context: context,
+      initialDate: _reminderAt ?? _dueDate ?? now,
+      firstDate: DateTime(now.year, now.month, now.day),
+      lastDate: DateTime(2100),
+    );
+    if (date == null || !mounted) return;
+
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(
+        _reminderAt ?? now.add(const Duration(minutes: 2)),
+      ),
+    );
+    if (time == null) return;
+
+    final reminder = DateTime(
+      date.year,
+      date.month,
+      date.day,
+      time.hour,
+      time.minute,
+    );
+    if (reminder.isBefore(DateTime.now())) {
+      if (mounted) showErrorDialog(context, 'Choose a time in the future.');
+      return;
+    }
+    setState(() => _reminderAt = reminder);
   }
 
   // Acrescenta uma subtarefa à lista (ainda não grava: só no "Save")
@@ -135,6 +170,7 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
       title: _titleController.text.trim(),
       description: _descriptionController.text.trim(),
       dueDate: _dueDate!,
+      reminderAt: _reminderAt,
       priority: _priority,
       category: _category,
       isCompleted: widget.task?.isCompleted ?? false,
@@ -246,6 +282,34 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
                 style: OutlinedButton.styleFrom(
                   padding: EdgeInsets.symmetric(vertical: 16),
                 ),
+              ),
+              SizedBox(height: 16),
+
+              // ---------- Lembrete (notificação local, opcional) ----------
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _pickReminder,
+                      icon: Icon(Icons.notifications_active),
+                      label: Text(
+                        _reminderAt == null
+                            ? 'Add reminder'
+                            : 'Reminder: ${formatDateTime(_reminderAt!)}',
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        padding: EdgeInsets.symmetric(vertical: 16),
+                      ),
+                    ),
+                  ),
+                  // Botão para tirar o lembrete
+                  if (_reminderAt != null)
+                    IconButton(
+                      icon: Icon(Icons.close),
+                      tooltip: 'Remove reminder',
+                      onPressed: () => setState(() => _reminderAt = null),
+                    ),
+                ],
               ),
               SizedBox(height: 16),
 

@@ -24,6 +24,7 @@ class Task {
   final DateTime createdAt;
   final String? projectId; // Projeto a que pertence (null = sem projeto)
   final List<Subtask> subtasks; // Passos da tarefa (array no Firestore)
+  final DateTime? reminderAt; // Lembrete (notificação local); null = nenhum
 
   // Opções fixas usadas nos dropdowns do formulário e nos filtros.
   // "static const" = pertencem à classe (não a cada tarefa) e não mudam.
@@ -49,6 +50,7 @@ class Task {
     required this.createdAt,
     this.projectId,
     this.subtasks = const [],
+    this.reminderAt,
   });
 
   // Progresso das subtarefas, ex.: 2 de 3 feitas
@@ -80,6 +82,9 @@ class Task {
       subtasks: (data['subtasks'] as List<dynamic>? ?? [])
           .map((s) => Subtask.fromMap(Map<String, dynamic>.from(s as Map)))
           .toList(),
+      reminderAt: data['reminderAt'] != null
+          ? (data['reminderAt'] as Timestamp).toDate()
+          : null,
     );
   }
 
@@ -98,6 +103,7 @@ class Task {
       createdAt: createdAt,
       projectId: projectId,
       subtasks: subtasks ?? this.subtasks,
+      reminderAt: reminderAt,
     );
   }
 
@@ -118,6 +124,7 @@ class Task {
       'createdAt': Timestamp.fromDate(createdAt),
       'projectId': projectId, // null se a tarefa não tiver projeto
       'subtasks': subtasks.map((s) => s.toMap()).toList(),
+      'reminderAt': reminderAt != null ? Timestamp.fromDate(reminderAt!) : null,
     };
   }
 

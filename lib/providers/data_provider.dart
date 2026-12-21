@@ -15,6 +15,7 @@ import 'package:flutter/foundation.dart'; // Contém ChangeNotifier
 import '../models/project_model.dart';
 import '../models/task_model.dart';
 import '../services/firestore_service.dart';
+import '../services/notification_service.dart';
 import '../utils/constants.dart';
 
 // ChangeNotifier permite avisar os widgets (notifyListeners) quando o estado
@@ -22,6 +23,7 @@ import '../utils/constants.dart';
 class DataProvider extends ChangeNotifier {
   // Instância do serviço que fala com o Firestore ("_" = privado ao ficheiro)
   final FirestoreService _service = FirestoreService();
+  final NotificationService _notifications = NotificationService.instance;
 
   // Opções do filtro de estado mostradas como ChoiceChips na lista
   static const List<String> filters = ['All', 'Pending', 'Completed'];
@@ -160,12 +162,45 @@ class DataProvider extends ChangeNotifier {
   // Devolvem true se o servidor confirmou, false se ficou guardado offline.
   // Os erros sobem até aos ecrãs, que mostram o diálogo.
   // Não é preciso notifyListeners: a stream do Firestore atualiza sozinha.
-  Future<bool> addTask(Task task) => _service.addTask(_userId!, task);
-  Future<bool> updateTask(Task task) => _service.updateTask(_userId!, task);
-  Future<bool> deleteTask(String taskId) =>
-      _service.deleteTask(_userId!, taskId);
-  Future<bool> toggleComplete(Task task) =>
-      _service.toggleComplete(_userId!, task);
+  // Depois de gravar, agenda/atualiza/cancela o LEMBRETE da tarefa
+  // (notificação local no dispositivo).
+  Future<bool> addTask(Task task) async {
+    final synced = await _service.addTask(_userId!, task);
+    await _updateReminder(task);
+    return synced;
+  }
+
+  Future<bool> updateTask(Task task) async {
+    final synced = await _service.updateTask(_userId!, task);
+    await _updateReminder(task);
+    return synced;
+  }
+
+  Future<bool> deleteTask(Task task) async {
+    final synced = await _service.deleteTask(_userId!, task.id);
+    await _cancelReminder(task);
+    return synced;
+  }
+
+  Future<bool> toggleComplete(Task task) async {
+    final synced = await _service.toggleComplete(_userId!, task);
+    // Concluída -> cancela o lembrete; reaberta -> volta a agendar
+    await _updateReminder(task.copyWith(isCompleted: !task.isCompleted));
+    return synced;
+  }
+
+  // Os lembretes nunca impedem de gravar a tarefa (ex.: sem permissão)
+  Future<void> _updateReminder(Task task) async {
+    try {
+      await _notifications.scheduleTaskReminder(task);
+    } catch (_) {}
+  }
+
+  Future<void> _cancelReminder(Task task) async {
+    try {
+      await _notifications.cancelTaskReminder(task);
+    } catch (_) {}
+  }
 
   // Marca/desmarca uma subtarefa (transação no FirestoreService).
   // Devolve a tarefa atualizada para o ecrã de detalhe.

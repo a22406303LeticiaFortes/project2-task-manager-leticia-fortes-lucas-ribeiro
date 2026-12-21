@@ -13,6 +13,7 @@ import 'package:provider/provider.dart';
 import 'firebase_options.dart';
 import 'providers/auth_provider.dart';
 import 'providers/data_provider.dart';
+import 'services/notification_service.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/home/home_screen.dart';
 import 'widgets/common/loading_indicator.dart';
@@ -26,6 +27,11 @@ void main() async {
 
   // Liga a app ao projeto Firebase "task-manager-lf-lr".
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+
+  // Prepara as notificações locais (lembretes) e pede autorização
+  // ao utilizador (obrigatório no Android 13+)
+  await NotificationService.instance.init();
+  await NotificationService.instance.requestPermission();
 
   runApp(
     // MultiProvider: vários providers no TOPO da árvore, por isso TODOS os

@@ -66,7 +66,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
     if (!confirmed || !mounted) return;
 
     try {
-      final synced = await context.read<DataProvider>().deleteTask(_task.id);
+      final synced = await context.read<DataProvider>().deleteTask(_task);
       if (!mounted) return; // O ecrã pode ter fechado durante o await
       if (synced) {
         showSuccessSnackBar(context, 'Task deleted.');
@@ -173,6 +173,13 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
               'Due date',
               formatDate(_task.dueDate),
             ),
+            // Lembrete (só se a tarefa tiver um)
+            if (_task.reminderAt != null)
+              _buildInfoRow(
+                Icons.notifications_active,
+                'Reminder',
+                formatDateTime(_task.reminderAt!),
+              ),
             _buildInfoRow(Icons.folder, 'Category', _task.category),
             _buildInfoRow(
               Icons.folder_copy,
