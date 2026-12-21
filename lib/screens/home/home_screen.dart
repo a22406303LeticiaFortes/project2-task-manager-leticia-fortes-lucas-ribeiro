@@ -18,6 +18,7 @@ import '../detail/task_detail_screen.dart';
 import '../detail/task_form_screen.dart';
 import '../profile/profile_screen.dart';
 import 'projects_screen.dart';
+import 'search_screen.dart';
 
 // Stateless: o ecrã não guarda estado próprio, todo o estado (filtros e
 // stream) vive no DataProvider.
@@ -33,6 +34,15 @@ class HomeScreen extends StatelessWidget {
         title: Text('My Tasks'),
         // Ícone que abre o ecrã de perfil
         actions: [
+          // Ícone que abre a pesquisa
+          IconButton(
+            icon: Icon(Icons.search),
+            tooltip: 'Search',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const SearchScreen()),
+            ),
+          ),
           // Ícone que abre o ecrã de projetos
           IconButton(
             icon: Icon(Icons.folder_copy),
@@ -115,7 +125,7 @@ class HomeScreen extends StatelessWidget {
                         child: Text('All'),
                       ),
                       ...dataProvider.projects.map(
-                        (p) => DropdownMenuItem<String?>(
+                            (p) => DropdownMenuItem<String?>(
                           value: p.id,
                           child: Text(p.name),
                         ),
@@ -151,21 +161,24 @@ class HomeScreen extends StatelessWidget {
                     message: isPermissionError
                         ? 'You do not have permission to read the tasks.'
                         : 'Could not load tasks.\n'
-                              'Check your internet connection and try again.',
+                        'Check your internet connection and try again.',
                   );
                 }
 
                 // 3) Dados: aplica os filtros de categoria e projeto
                 //    (feitos localmente)
-                final tasks = dataProvider.filterTasks(snapshot.data ?? []);
+                final allTasks = snapshot.data ?? [];
+                final tasks = dataProvider.filterTasks(allTasks);
+                // PAGINAÇÃO: se veio uma página cheia, pode haver mais
+                final hasMore = allTasks.length >= dataProvider.limit;
 
                 // 4) Lista vazia: mensagem diferente se for por causa dos
                 //    filtros ou se não existir nenhuma tarefa.
                 if (tasks.isEmpty) {
                   final isFiltered =
                       dataProvider.filter != 'All' ||
-                      dataProvider.category != DataProvider.allCategories ||
-                      dataProvider.projectId != null;
+                          dataProvider.category != DataProvider.allCategories ||
+                          dataProvider.projectId != null;
                   return ErrorView(
                     icon: Icons.task_alt,
                     message: isFiltered
@@ -180,8 +193,19 @@ class HomeScreen extends StatelessWidget {
                 return ListView.builder(
                   // Espaço no fundo para o botão + não tapar o último item
                   padding: EdgeInsets.only(bottom: 80),
-                  itemCount: tasks.length,
+                  // +1 para o botão "Load more" no fim (se houver mais)
+                  itemCount: tasks.length + (hasMore ? 1 : 0),
                   itemBuilder: (context, index) {
+                    if (index == tasks.length) {
+                      return Padding(
+                        padding: EdgeInsets.all(12),
+                        child: OutlinedButton.icon(
+                          onPressed: dataProvider.loadMore,
+                          icon: Icon(Icons.expand_more),
+                          label: Text('Load more'),
+                        ),
+                      );
+                    }
                     final task = tasks[index];
                     return TaskCard(
                       task: task,

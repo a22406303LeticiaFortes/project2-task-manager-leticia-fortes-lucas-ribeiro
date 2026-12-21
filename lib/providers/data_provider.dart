@@ -15,6 +15,7 @@ import 'package:flutter/foundation.dart'; // Contém ChangeNotifier
 import '../models/project_model.dart';
 import '../models/task_model.dart';
 import '../services/firestore_service.dart';
+import '../utils/constants.dart';
 
 // ChangeNotifier permite avisar os widgets (notifyListeners) quando o estado
 // muda; os widgets que usam context.watch reconstroem-se automaticamente.
@@ -33,6 +34,7 @@ class DataProvider extends ChangeNotifier {
   String _filter = 'All';
   String _category = allCategories;
   String? _projectId; // Filtro por projeto (null = todos os projetos)
+  int _limit = AppConstants.pageSize; // Paginação: tarefas carregadas
   Stream<List<Task>> _tasksStream = const Stream.empty();
 
   // Lista de projetos do utilizador, sempre atualizada (tempo real)
@@ -45,6 +47,7 @@ class DataProvider extends ChangeNotifier {
   String get filter => _filter;
   String get category => _category;
   String? get projectId => _projectId;
+  int get limit => _limit;
   List<Project> get projects => _projects;
   Stream<List<Task>> get tasksStream => _tasksStream;
 
@@ -65,6 +68,7 @@ class DataProvider extends ChangeNotifier {
     _filter = 'All';
     _category = allCategories;
     _projectId = null;
+    _limit = AppConstants.pageSize;
     _tasksStream = _buildStream();
     _listenToProjects();
     // Avisa a UI só DEPOIS do build atual (este método corre dentro do
@@ -92,12 +96,12 @@ class DataProvider extends ChangeNotifier {
     final userId = _userId;
     if (userId == null) return const Stream.empty();
     if (_filter == 'Pending') {
-      return _service.getTasks(userId, isCompleted: false);
+      return _service.getTasks(userId, isCompleted: false, limit: _limit);
     }
     if (_filter == 'Completed') {
-      return _service.getTasks(userId, isCompleted: true);
+      return _service.getTasks(userId, isCompleted: true, limit: _limit);
     }
-    return _service.getTasks(userId);
+    return _service.getTasks(userId, limit: _limit);
   }
 
   // Muda o filtro de ESTADO e cria uma NOVA query no Firestore.
@@ -105,6 +109,7 @@ class DataProvider extends ChangeNotifier {
   // só são descarregadas as tarefas necessárias.
   void setFilter(String newFilter) {
     _filter = newFilter;
+    _limit = AppConstants.pageSize; // Novo filtro -> volta à 1.ª página
     _tasksStream = _buildStream();
     notifyListeners(); // Avisa a UI -> StreamBuilder passa a ouvir a nova stream
   }
@@ -115,6 +120,18 @@ class DataProvider extends ChangeNotifier {
     _category = newCategory;
     notifyListeners();
   }
+
+  // PAGINAÇÃO: carrega mais uma página de tarefas.
+  // A query passa a ter um limit maior e a stream é recriada.
+  void loadMore() {
+    _limit += AppConstants.pageSize;
+    _tasksStream = _buildStream();
+    notifyListeners();
+  }
+
+  // PESQUISA pelo início do título (query no Firestore)
+  Future<List<Task>> searchItems(String query) =>
+      _service.searchItems(_userId!, query);
 
   // Muda o filtro de PROJETO (também aplicado localmente)
   void setProject(String? projectId) {

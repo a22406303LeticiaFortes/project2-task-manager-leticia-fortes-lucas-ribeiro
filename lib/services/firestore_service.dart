@@ -16,6 +16,7 @@ import '../models/project_model.dart';
 import '../models/subtask_model.dart';
 import '../models/task_model.dart';
 import '../models/user_model.dart';
+import '../utils/constants.dart';
 import '../utils/app_exception.dart';
 
 class FirestoreService {
@@ -53,20 +54,25 @@ class FirestoreService {
   // Devolve uma STREAM: sempre que o utilizador cria/edita/apaga uma tarefa,
   // a stream emite a nova lista e a UI atualiza-se sozinha.
   // isCompleted == null -> todas | true -> concluídas | false -> pendentes
-  Stream<List<Task>> getTasks(String userId, {bool? isCompleted}) {
+  // PAGINAÇÃO: limit = quantas tarefas trazer (o "Load more" aumenta-o).
+  Stream<List<Task>> getTasks(
+      String userId, {
+        bool? isCompleted,
+        int limit = AppConstants.pageSize,
+      }) {
     Query<Map<String, dynamic>> query;
 
     if (isCompleted == null) {
       // Todas as tarefas, ordenadas pela data limite no servidor (orderBy).
-      // limit(100) protege contra listas enormes (desempenho e custos).
-      query = _tasks(userId).orderBy('dueDate').limit(100);
+      // limit traz só uma "página" de tarefas (desempenho e custos).
+      query = _tasks(userId).orderBy('dueDate').limit(limit);
     } else {
       // where + orderBy em campos DIFERENTES exige um índice composto no
       // Firestore. Para evitar isso, filtramos no servidor com where e
       // ordenamos a lista localmente (ver sort abaixo).
       query = _tasks(userId)
           .where('completed', isEqualTo: isCompleted)
-          .limit(100);
+          .limit(limit);
     }
 
     // snapshots() = escuta em tempo real.
@@ -83,6 +89,28 @@ class FirestoreService {
       tasks.sort((a, b) => a.dueDate.compareTo(b.dueDate));
       return tasks;
     });
+  }
+
+  // ---------- PESQUISA ----------
+  // O Firestore não tem pesquisa de texto completa, por isso pesquisamos
+  // pelo INÍCIO do título: todos os titleLower entre "ent" e "ent\uf8ff"
+  // (\uf8ff é um carácter "muito alto", que apanha tudo o que começa por "ent").
+  Future<List<Task>> searchItems(String userId, String query) async {
+    final text = query.trim().toLowerCase();
+    if (text.isEmpty) return [];
+    try {
+      final snapshot = await _tasks(userId)
+          .orderBy('titleLower')
+          .startAt([text])
+          .endAt(['$text\uf8ff'])
+          .limit(AppConstants.searchLimit)
+          .get();
+      return snapshot.docs
+          .map((doc) => Task.fromFirestore(doc.data(), doc.id))
+          .toList();
+    } on FirebaseException catch (e) {
+      throw _toAppException(e);
+    }
   }
 
   // ---------- CREATE ----------

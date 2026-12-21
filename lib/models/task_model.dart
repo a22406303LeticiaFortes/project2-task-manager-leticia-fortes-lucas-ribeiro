@@ -107,6 +107,9 @@ class Task {
   Map<String, dynamic> toFirestore() {
     return {
       'title': title,
+      // Título em minúsculas: usado na pesquisa (o Firestore distingue
+      // maiúsculas de minúsculas, por isso pesquisamos sempre em minúsculas)
+      'titleLower': title.toLowerCase(),
       'description': description,
       'dueDate': Timestamp.fromDate(dueDate), // DateTime -> Timestamp
       'priority': priority.toLowerCase(), // 'High' -> 'high'
