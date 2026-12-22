@@ -138,6 +138,13 @@ class DataProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  // PULL-TO-REFRESH: volta à 1.ª página e recria a query no Firestore
+  void refresh() {
+    _limit = AppConstants.pageSize;
+    _tasksStream = _buildStream();
+    notifyListeners();
+  }
+
   // PESQUISA pelo início do título (query no Firestore)
   Future<List<Task>> searchItems(String query) =>
       _service.searchItems(_userId!, query);

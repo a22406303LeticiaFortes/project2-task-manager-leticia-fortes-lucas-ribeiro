@@ -230,59 +230,69 @@ class HomeScreen extends StatelessWidget {
                 // 5) Mostra a lista.
                 // ListView.builder só constrói os itens visíveis no ecrã
                 // (mais eficiente do que construir todos de uma vez).
-                return ListView.builder(
-                  // Espaço no fundo para o botão + não tapar o último item
-                  padding: EdgeInsets.only(bottom: 80),
-                  // +1 para o botão "Load more" no fim (se houver mais)
-                  itemCount: tasks.length + (hasMore ? 1 : 0),
-                  itemBuilder: (context, index) {
-                    if (index == tasks.length) {
-                      return Padding(
-                        padding: EdgeInsets.all(12),
-                        child: OutlinedButton.icon(
-                          onPressed: dataProvider.loadMore,
-                          icon: Icon(Icons.expand_more),
-                          label: Text('Load more'),
-                        ),
-                      );
-                    }
-                    final task = tasks[index];
-                    return TaskCard(
-                      task: task,
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => TaskDetailScreen(task: task),
+                // PULL-TO-REFRESH: puxar a lista para baixo volta à
+                // 1.ª página e atualiza o tempo (API)
+                return RefreshIndicator(
+                  onRefresh: () async {
+                    dataProvider.refresh();
+                    await weather.load(forceRefresh: true);
+                  },
+                  child: ListView.builder(
+                    // Deixa puxar mesmo quando a lista é curta
+                    physics: AlwaysScrollableScrollPhysics(),
+                    // Espaço no fundo para o botão + não tapar o último item
+                    padding: EdgeInsets.only(bottom: 80),
+                    // +1 para o botão "Load more" no fim (se houver mais)
+                    itemCount: tasks.length + (hasMore ? 1 : 0),
+                    itemBuilder: (context, index) {
+                      if (index == tasks.length) {
+                        return Padding(
+                          padding: EdgeInsets.all(12),
+                          child: OutlinedButton.icon(
+                            onPressed: dataProvider.loadMore,
+                            icon: Icon(Icons.expand_more),
+                            label: Text('Load more'),
                           ),
                         );
-                      },
-                      // Checkbox -> alterna concluída/pendente.
-                      // Não é preciso atualizar a lista à mão: a stream do
-                      // Firestore emite a lista nova automaticamente.
-                      onToggle: () async {
-                        try {
-                          await dataProvider.toggleComplete(task);
-                        } on AppException catch (e) {
-                          // context.mounted: só mostra o diálogo se o widget
-                          // ainda estiver no ecrã depois do await.
-                          if (context.mounted) {
-                            showErrorDialog(
-                              context,
-                              'Failed to update task: ${e.message}',
-                            );
+                      }
+                      final task = tasks[index];
+                      return TaskCard(
+                        task: task,
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => TaskDetailScreen(task: task),
+                            ),
+                          );
+                        },
+                        // Checkbox -> alterna concluída/pendente.
+                        // Não é preciso atualizar a lista à mão: a stream do
+                        // Firestore emite a lista nova automaticamente.
+                        onToggle: () async {
+                          try {
+                            await dataProvider.toggleComplete(task);
+                          } on AppException catch (e) {
+                            // context.mounted: só mostra o diálogo se o widget
+                            // ainda estiver no ecrã depois do await.
+                            if (context.mounted) {
+                              showErrorDialog(
+                                context,
+                                'Failed to update task: ${e.message}',
+                              );
+                            }
+                          } catch (e) {
+                            if (context.mounted) {
+                              showErrorDialog(
+                                context,
+                                'An unexpected error occurred',
+                              );
+                            }
                           }
-                        } catch (e) {
-                          if (context.mounted) {
-                            showErrorDialog(
-                              context,
-                              'An unexpected error occurred',
-                            );
-                          }
-                        }
-                      },
-                    );
-                  },
+                        },
+                      );
+                    },
+                  ),
                 );
               },
             ),
