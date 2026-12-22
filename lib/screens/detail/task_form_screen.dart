@@ -163,9 +163,10 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
       return;
     }
 
-    // Lê o provider do tempo ANTES dos await (o context pode deixar de
-    // ser válido depois de um await)
+    // Lê os providers ANTES dos await (o context pode deixar de ser
+    // válido depois de um await)
     final weatherProvider = context.read<WeatherProvider>();
+    final dataProvider = context.read<DataProvider>();
 
     // 3) Ao editar, pede confirmação antes de gravar alterações
     if (_isEditing) {
@@ -207,8 +208,6 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
     );
 
     try {
-      // context.read = acede ao provider SEM ficar a ouvir (só chama um método)
-      final dataProvider = context.read<DataProvider>();
       // synced: true = gravado no servidor | false = gravado só offline
       final bool synced = _isEditing
           ? await dataProvider.updateTask(task)
@@ -353,7 +352,7 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
 
               // ---------- Prioridade ----------
               DropdownButtonFormField<String>(
-                value: _priority,
+                initialValue: _priority,
                 decoration: InputDecoration(
                   labelText: 'Priority',
                   border: OutlineInputBorder(),
@@ -369,7 +368,7 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
 
               // ---------- Categoria ----------
               DropdownButtonFormField<String>(
-                value: _category,
+                initialValue: _category,
                 decoration: InputDecoration(
                   labelText: 'Category',
                   border: OutlineInputBorder(),

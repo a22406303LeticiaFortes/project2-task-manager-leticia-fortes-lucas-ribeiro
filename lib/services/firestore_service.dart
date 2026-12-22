@@ -64,6 +64,8 @@ class FirestoreService {
     try {
       await _db.collection('users').doc(userId).set({
         'photoUrl': photoUrl,
+        // Data da última alteração do perfil (como no Lab 7)
+        'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
     } on FirebaseException catch (e) {
       throw _toAppException(e);

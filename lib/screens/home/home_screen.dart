@@ -28,6 +28,8 @@ import 'search_screen.dart';
 // Stateless: o ecrã não guarda estado próprio, todo o estado (filtros e
 // stream) vive no DataProvider.
 class HomeScreen extends StatelessWidget {
+  const HomeScreen({super.key});
+
   // Abre a pesquisa de cidades (API) e guarda a cidade nas definições
   // (o WeatherProvider recebe-a através do ProxyProvider no main.dart)
   Future<void> _chooseCity(BuildContext context) async {
