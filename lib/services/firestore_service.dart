@@ -27,6 +27,14 @@ class FirestoreService {
   CollectionReference<Map<String, dynamic>> _tasks(String userId) =>
       _db.collection('users').doc(userId).collection('tasks');
 
+  // Preferências do utilizador: users/{userId}/settings/preferences
+  // (a subcoleção "settings" da estrutura do enunciado)
+  DocumentReference<Map<String, dynamic>> _preferences(String userId) => _db
+      .collection('users')
+      .doc(userId)
+      .collection('settings')
+      .doc('preferences');
+
   // Projetos do utilizador: users/{userId}/projects
   CollectionReference<Map<String, dynamic>> _projects(String userId) =>
       _db.collection('users').doc(userId).collection('projects');
@@ -73,6 +81,18 @@ class FirestoreService {
       throw _toAppException(e);
     }
   }
+
+  // ---------- DEFINIÇÕES (users/{userId}/settings/preferences) ----------
+  // Stream: as definições chegam logo e atualizam-se em tempo real
+  Stream<Map<String, dynamic>> getSettings(String userId) {
+    return _preferences(
+      userId,
+    ).snapshots().map((snapshot) => snapshot.data() ?? {});
+  }
+
+  // merge: só altera os campos enviados (ex.: só o tema)
+  Future<bool> saveSettings(String userId, Map<String, dynamic> settings) =>
+      _write(_preferences(userId).set(settings, SetOptions(merge: true)));
 
   // ---------- READ (tempo real) ----------
   // Devolve uma STREAM: sempre que o utilizador cria/edita/apaga uma tarefa,

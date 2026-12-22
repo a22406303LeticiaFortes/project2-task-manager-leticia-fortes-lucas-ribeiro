@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 import '../../models/api_model.dart';
 import '../../models/task_model.dart';
 import '../../providers/data_provider.dart';
+import '../../providers/settings_provider.dart';
 import '../../providers/weather_provider.dart';
 import '../../utils/app_exception.dart';
 import '../../widgets/common/dialogs.dart';
@@ -20,20 +21,23 @@ import '../../widgets/specific/weather_card.dart';
 import '../detail/task_detail_screen.dart';
 import '../detail/task_form_screen.dart';
 import '../profile/profile_screen.dart';
+import '../settings/settings_screen.dart';
 import 'projects_screen.dart';
 import 'search_screen.dart';
 
 // Stateless: o ecrã não guarda estado próprio, todo o estado (filtros e
 // stream) vive no DataProvider.
 class HomeScreen extends StatelessWidget {
-  // Abre a pesquisa de cidades (API) e muda a cidade do tempo
+  // Abre a pesquisa de cidades (API) e guarda a cidade nas definições
+  // (o WeatherProvider recebe-a através do ProxyProvider no main.dart)
   Future<void> _chooseCity(BuildContext context) async {
     final weather = context.read<WeatherProvider>();
+    final settings = context.read<SettingsProvider>();
     final city = await showDialog<City>(
       context: context,
       builder: (context) => CitySearchDialog(onSearch: weather.searchCities),
     );
-    if (city != null) await weather.setCity(city);
+    if (city != null) await settings.setCity(city);
   }
 
   @override
@@ -64,6 +68,15 @@ class HomeScreen extends StatelessWidget {
             onPressed: () => Navigator.push(
               context,
               MaterialPageRoute(builder: (context) => const ProjectsScreen()),
+            ),
+          ),
+          // Ícone que abre as definições (tema, cidade, notificações)
+          IconButton(
+            icon: Icon(Icons.settings),
+            tooltip: 'Settings',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const SettingsScreen()),
             ),
           ),
           IconButton(

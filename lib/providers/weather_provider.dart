@@ -17,7 +17,7 @@ import '../utils/helpers.dart';
 class WeatherProvider extends ChangeNotifier {
   final ApiService _apiService = ApiService();
 
-  // Cidade da previsão (Lisboa por defeito; muda-se no cartão do tempo)
+  // Cidade da previsão (Lisboa por defeito; vem das definições)
   String _city = AppConstants.defaultCity;
   double _latitude = AppConstants.defaultLatitude;
   double _longitude = AppConstants.defaultLongitude;
@@ -84,12 +84,16 @@ class WeatherProvider extends ChangeNotifier {
     return response.data;
   }
 
-  // Muda a cidade e volta a carregar a previsão
-  Future<void> setCity(City city) {
-    _city = city.name;
-    _latitude = city.latitude;
-    _longitude = city.longitude;
-    return load();
+  // Chamado pelo ProxyProvider quando a cidade muda nas definições
+  // (SettingsProvider): guarda a nova cidade e volta a carregar a previsão
+  void setLocation(String city, double latitude, double longitude) {
+    if (city == _city && latitude == _latitude && longitude == _longitude) {
+      return;
+    }
+    _city = city;
+    _latitude = latitude;
+    _longitude = longitude;
+    Future.microtask(load);
   }
 
   // ---------- Tempo nas TAREFAS ao ar livre ----------

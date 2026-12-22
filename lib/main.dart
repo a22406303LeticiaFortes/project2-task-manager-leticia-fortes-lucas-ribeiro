@@ -13,6 +13,7 @@ import 'package:provider/provider.dart';
 import 'firebase_options.dart';
 import 'providers/auth_provider.dart';
 import 'providers/data_provider.dart';
+import 'providers/settings_provider.dart';
 import 'providers/weather_provider.dart';
 import 'services/notification_service.dart';
 import 'screens/auth/login_screen.dart';
@@ -50,9 +51,19 @@ void main() async {
           create: (context) => DataProvider(),
           update: (context, auth, data) => data!..setUser(auth.user?.uid),
         ),
-        // Tempo (API Open-Meteo) usado no ecrã principal e nas tarefas
-        // ao ar livre
-        ChangeNotifierProvider(create: (context) => WeatherProvider()),
+        // Definições do utilizador (tema e cidade), guardadas em
+        // users/{uid}/settings/preferences
+        ChangeNotifierProxyProvider<AuthProvider, SettingsProvider>(
+          create: (context) => SettingsProvider(),
+          update: (context, auth, settings) =>
+          settings!..setUser(auth.user?.uid),
+        ),
+        // Tempo (API Open-Meteo) para a cidade escolhida nas definições
+        ChangeNotifierProxyProvider<SettingsProvider, WeatherProvider>(
+          create: (context) => WeatherProvider(),
+          update: (context, settings, weather) => weather!
+            ..setLocation(settings.city, settings.latitude, settings.longitude),
+        ),
       ],
       child: const MyApp(),
     ),
@@ -65,16 +76,27 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // DARK MODE: o tema escolhido nas definições (System / Light / Dark).
+    // Quando muda, o MaterialApp redesenha a app inteira com o novo tema
+    // (com uma pequena animação de transição).
+    final themeMode = context.watch<SettingsProvider>().themeMode;
+
     return MaterialApp(
       title: 'Task Manager',
       debugShowCheckedModeBanner: false,
-      // Tema global: todas as cores derivam do índigo (Material 3)
+      themeMode: themeMode,
+      // Tema claro: todas as cores derivam do índigo (Material 3)
       theme: ThemeData(
         colorSchemeSeed: Colors.indigo,
         appBarTheme: const AppBarTheme(
           backgroundColor: Colors.indigo,
           foregroundColor: Colors.white,
         ),
+      ),
+      // Tema escuro: as mesmas cores, versão escura
+      darkTheme: ThemeData(
+        colorSchemeSeed: Colors.indigo,
+        brightness: Brightness.dark,
       ),
       home: const AuthWrapper(),
     );
