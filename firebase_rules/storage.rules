@@ -1,0 +1,31 @@
+rules_version = '2';
+
+// ============================================================================
+// firebase_rules/storage.rules — REGRAS DE SEGURANÇA DO STORAGE
+// Publicadas na consola do Firebase (Storage → Regras).
+// Cada utilizador só vê e envia ficheiros para a SUA pasta users/{userId}/
+// e só são aceites imagens até 5 MB.
+// ============================================================================
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // users/{userId}/profile/avatar.jpg          -> foto de perfil
+    // users/{userId}/tasks/{taskId}/{ficheiro}.jpg -> anexos das tarefas
+    match /users/{userId}/{allPaths=**} {
+      // Só o dono vê e lista os seus ficheiros
+      allow read: if request.auth != null && request.auth.uid == userId;
+
+      // Só o dono envia ficheiros: têm de ser imagens com menos de 5 MB
+      allow create, update: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+
+      // Só o dono apaga os seus ficheiros
+      allow delete: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // Tudo o resto está bloqueado
+  }
+}

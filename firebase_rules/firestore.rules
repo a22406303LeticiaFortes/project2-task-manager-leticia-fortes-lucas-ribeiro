@@ -1,0 +1,62 @@
+rules_version = '2';
+
+// ============================================================================
+// firebase_rules/firestore.rules — REGRAS DE SEGURANÇA DO FIRESTORE
+// Publicadas na consola do Firebase (Firestore → Regras).
+// Cada utilizador só lê e escreve os SEUS dados em users/{userId}/...
+// e as tarefas e projetos são validados antes de serem gravados.
+// ============================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Só o próprio utilizador (com login) acede aos seus dados
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    // Uma tarefa tem de ter título (3–200 caracteres), prioridade válida,
+    // data limite e estado (concluída ou não)
+    function isValidTask() {
+      let task = request.resource.data;
+      return task.title is string
+        && task.title.size() >= 3
+        && task.title.size() <= 200
+        && task.priority in ['low', 'medium', 'high']
+        && task.dueDate is timestamp
+        && task.completed is bool;
+    }
+
+    // Um projeto tem de ter nome (1–50 caracteres)
+    function isValidProject() {
+      let project = request.resource.data;
+      return project.name is string
+        && project.name.size() > 0
+        && project.name.size() <= 50;
+    }
+
+    // users/{userId}: perfil do utilizador
+    match /users/{userId} {
+      allow read, write: if isOwner(userId);
+
+      // users/{userId}/tasks/{taskId}
+      match /tasks/{taskId} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidTask();
+      }
+
+      // users/{userId}/projects/{projectId}
+      match /projects/{projectId} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidProject();
+      }
+
+      // users/{userId}/settings/{settingId}: definições (tema, cidade)
+      match /settings/{settingId} {
+        allow read, write: if isOwner(userId);
+      }
+    }
+
+    // Tudo o resto está bloqueado
+  }
+}
