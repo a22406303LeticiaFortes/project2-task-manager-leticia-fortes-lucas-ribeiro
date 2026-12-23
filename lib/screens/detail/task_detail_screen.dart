@@ -14,6 +14,7 @@ import '../../providers/data_provider.dart';
 import '../../providers/weather_provider.dart';
 import '../../utils/app_exception.dart';
 import '../../utils/helpers.dart';
+import '../../utils/validators.dart';
 import '../../widgets/common/dialogs.dart';
 import '../../widgets/specific/attachment_grid.dart';
 import '../../widgets/specific/priority_chip.dart';
@@ -146,6 +147,56 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
     }
   }
 
+  // ---------- Partilhar (tarefas colaborativas) ----------
+  // Pede o email da conta de outro utilizador e partilha a tarefa
+  Future<void> _share() async {
+    final email = await showDialog<String>(
+      context: context,
+      builder: (context) => const _ShareDialog(),
+    );
+    if (email == null || !mounted) return;
+
+    try {
+      final dataProvider = context.read<DataProvider>();
+      final synced = await dataProvider.shareTask(_task, email);
+      if (!mounted) return;
+      final target = email.trim().toLowerCase();
+      setState(
+        () => _task = _task.copyWith(sharedWith: [..._task.sharedWith, target]),
+      );
+      if (synced) {
+        showSuccessSnackBar(context, 'Task shared with $target.');
+      } else {
+        showOfflineSnackBar(context);
+      }
+    } on AppException catch (e) {
+      if (mounted) showErrorDialog(context, e.message);
+    }
+  }
+
+  Future<void> _unshare(String email) async {
+    final confirmed = await showConfirmDialog(
+      context,
+      title: 'Stop sharing?',
+      message: '$email will no longer see this task.',
+      confirmText: 'Stop sharing',
+      confirmColor: Colors.red,
+    );
+    if (!confirmed || !mounted) return;
+
+    try {
+      await context.read<DataProvider>().unshareTask(_task, email);
+      if (!mounted) return;
+      setState(
+        () => _task = _task.copyWith(
+          sharedWith: _task.sharedWith.where((e) => e != email).toList(),
+        ),
+      );
+    } on AppException catch (e) {
+      if (mounted) showErrorDialog(context, e.message);
+    }
+  }
+
   // ---------- Reagendar por causa do tempo ----------
   Future<void> _reschedule(DateTime newDate) async {
     final confirmed = await showConfirmDialog(
@@ -219,6 +270,11 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
       appBar: AppBar(
         title: Text('Task Details'),
         actions: [
+          IconButton(
+            icon: Icon(Icons.person_add),
+            tooltip: 'Share',
+            onPressed: _share,
+          ),
           IconButton(icon: Icon(Icons.edit), onPressed: _edit),
           IconButton(icon: Icon(Icons.delete), onPressed: _delete),
         ],
@@ -274,6 +330,13 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
                 'Reminder',
                 formatDateTime(_task.reminderAt!),
               ),
+            // Local (só se a tarefa tiver um)
+            if (_task.location != null)
+              _buildInfoRow(
+                Icons.location_on,
+                'Location',
+                formatLocation(_task.location!),
+              ),
             _buildInfoRow(Icons.folder, 'Category', _task.category),
             _buildInfoRow(
               Icons.folder_copy,
@@ -304,6 +367,27 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
                     onReschedule: _reschedule,
                   );
                 },
+              ),
+              SizedBox(height: 16),
+            ],
+
+            // ---------- Partilhada com (só se estiver partilhada) ----------
+            if (_task.isShared) ...[
+              Text(
+                'Shared with',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+              ..._task.sharedWith.map(
+                (email) => ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.person),
+                  title: Text(email),
+                  trailing: IconButton(
+                    icon: Icon(Icons.close),
+                    tooltip: 'Stop sharing',
+                    onPressed: () => _unshare(email),
+                  ),
+                ),
               ),
               SizedBox(height: 16),
             ],
@@ -355,6 +439,59 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
           Text(value),
         ],
       ),
+    );
+  }
+}
+
+// Diálogo para escrever o email com quem partilhar a tarefa.
+// Stateful porque tem um TextEditingController (libertado no dispose).
+class _ShareDialog extends StatefulWidget {
+  const _ShareDialog();
+
+  @override
+  State<_ShareDialog> createState() => _ShareDialogState();
+}
+
+class _ShareDialogState extends State<_ShareDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _emailController = TextEditingController();
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (!_formKey.currentState!.validate()) return;
+    Navigator.pop(context, _emailController.text.trim());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text('Share task'),
+      content: Form(
+        key: _formKey,
+        child: TextFormField(
+          controller: _emailController,
+          autofocus: true,
+          keyboardType: TextInputType.emailAddress,
+          decoration: InputDecoration(
+            labelText: 'Email of the other user',
+            prefixIcon: Icon(Icons.email),
+          ),
+          validator: Validators.email,
+          onFieldSubmitted: (_) => _submit(),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text('Cancel'),
+        ),
+        ElevatedButton(onPressed: _submit, child: Text('Share')),
+      ],
     );
   }
 }

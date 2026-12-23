@@ -24,6 +24,7 @@ import '../profile/profile_screen.dart';
 import '../settings/settings_screen.dart';
 import 'projects_screen.dart';
 import 'search_screen.dart';
+import 'shared_tasks_screen.dart';
 
 // Stateless: o ecrã não guarda estado próprio, todo o estado (filtros e
 // stream) vive no DataProvider.
@@ -61,6 +62,15 @@ class HomeScreen extends StatelessWidget {
             onPressed: () => Navigator.push(
               context,
               MaterialPageRoute(builder: (context) => const SearchScreen()),
+            ),
+          ),
+          // Ícone que abre as tarefas partilhadas comigo
+          IconButton(
+            icon: Icon(Icons.people),
+            tooltip: 'Shared with me',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const SharedTasksScreen()),
             ),
           ),
           // Ícone que abre o ecrã de projetos

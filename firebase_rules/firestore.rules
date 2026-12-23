@@ -5,6 +5,8 @@ rules_version = '2';
 // Publicadas na consola do Firebase (Firestore → Regras).
 // Cada utilizador só lê e escreve os SEUS dados em users/{userId}/...
 // e as tarefas e projetos são validados antes de serem gravados.
+// Exceção: tarefas partilhadas (sharedWith) podem ser lidas e concluídas
+// pelos utilizadores com quem foram partilhadas.
 // ============================================================================
 
 service cloud.firestore {
@@ -24,7 +26,14 @@ service cloud.firestore {
         && task.title.size() <= 200
         && task.priority in ['low', 'medium', 'high']
         && task.dueDate is timestamp
-        && task.completed is bool;
+        && task.completed is bool
+        && (!('sharedWith' in task) || task.sharedWith is list);
+    }
+
+    // O email da conta com login está na lista de partilha da tarefa?
+    function isSharedWithMe() {
+      return request.auth != null
+        && request.auth.token.email in resource.data.sharedWith;
     }
 
     // Um projeto tem de ter nome (1–50 caracteres)
@@ -55,6 +64,17 @@ service cloud.firestore {
       match /settings/{settingId} {
         allow read, write: if isOwner(userId);
       }
+    }
+
+    // TAREFAS COLABORATIVAS: tarefas de OUTROS utilizadores partilhadas
+    // comigo. {path=**} apanha users/{qualquer}/tasks/{taskId}, também nas
+    // queries collectionGroup('tasks').
+    // Quem recebe pode LER e só pode mudar o campo "completed".
+    match /{path=**}/tasks/{taskId} {
+      allow read: if isSharedWithMe();
+      allow update: if isSharedWithMe()
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['completed']);
     }
 
     // Tudo o resto está bloqueado

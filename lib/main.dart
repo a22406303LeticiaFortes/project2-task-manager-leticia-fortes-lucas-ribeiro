@@ -49,7 +49,8 @@ void main() async {
         // utilizador (users/{uid}/tasks).
         ChangeNotifierProxyProvider<AuthProvider, DataProvider>(
           create: (context) => DataProvider(),
-          update: (context, auth, data) => data!..setUser(auth.user?.uid),
+          update: (context, auth, data) =>
+          data!..setUser(auth.user?.uid, email: auth.user?.email),
         ),
         // Definições do utilizador (tema e cidade), guardadas em
         // users/{uid}/settings/preferences
