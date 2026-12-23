@@ -11,6 +11,7 @@
 import 'dart:async'; // Para TimeoutException
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart'; // Para debugPrint
 
 import '../models/project_model.dart';
 import '../models/subtask_model.dart';
@@ -238,6 +239,60 @@ class FirestoreService {
       throw _toAppException(e);
     }
   }
+
+  // ---------- TAREFAS COLABORATIVAS ----------
+  // Partilhar: acrescenta o email ao array sharedWith da tarefa e guarda
+  // quem é o dono (para quem recebe saber de quem é a tarefa).
+  // A tarefa continua na subcoleção do DONO: users/{dono}/tasks/{taskId}.
+  Future<bool> shareTask(
+    String userId,
+    String userEmail,
+    String taskId,
+    String email,
+  ) => _write(
+    _tasks(userId).doc(taskId).update({
+      'sharedWith': FieldValue.arrayUnion([email]),
+      'ownerId': userId,
+      'ownerEmail': userEmail,
+    }),
+  );
+
+  // Deixar de partilhar com um email
+  Future<bool> unshareTask(String userId, String taskId, String email) =>
+      _write(
+        _tasks(userId).doc(taskId).update({
+          'sharedWith': FieldValue.arrayRemove([email]),
+        }),
+      );
+
+  // Tarefas que OUTROS utilizadores partilharam comigo, em tempo real.
+  // collectionGroup('tasks') pesquisa em TODAS as subcoleções "tasks"
+  // (de todos os utilizadores); as regras de segurança só deixam ler as
+  // tarefas em que o meu email está no array sharedWith.
+  Stream<List<Task>> getSharedTasks(String email) {
+    return _db
+        .collectionGroup('tasks')
+        .where('sharedWith', arrayContains: email)
+        .snapshots()
+        .handleError((Object error) {
+          // Na 1.ª vez o Firestore pede um índice: o link aparece no Run
+          debugPrint('Shared tasks error: $error');
+          throw _toAppException(error);
+        })
+        .map((snapshot) {
+          final tasks = snapshot.docs
+              .map((doc) => Task.fromFirestore(doc.data(), doc.id))
+              .toList();
+          tasks.sort((a, b) => a.dueDate.compareTo(b.dueDate));
+          return tasks;
+        });
+  }
+
+  // Quem recebeu a tarefa pode marcá-la como concluída/pendente.
+  // Só altera o campo completed (é o único que as regras deixam mudar).
+  Future<bool> toggleSharedComplete(Task task) => _write(
+    _tasks(task.ownerId!).doc(task.id).update({'completed': !task.isCompleted}),
+  );
 
   // ---------- PROJETOS ----------
   // Lista de projetos em tempo real, ordenada pelo nome

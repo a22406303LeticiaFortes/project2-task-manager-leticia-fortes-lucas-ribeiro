@@ -3,6 +3,9 @@
     <!-- Notificações: mostrar (Android 13+) e reagendar depois de reiniciar -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <!-- GPS: local das tarefas e lembretes por localização (geolocator) -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <application
         android:label="task_manager_lf_lr"
         android:name="${applicationName}"

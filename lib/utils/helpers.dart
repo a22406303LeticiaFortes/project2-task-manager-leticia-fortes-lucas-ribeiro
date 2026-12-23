@@ -3,6 +3,7 @@
 // Pequenas funções usadas em vários ecrãs (formatação de datas e cores).
 // ============================================================================
 
+import 'package:cloud_firestore/cloud_firestore.dart' show GeoPoint;
 import 'package:flutter/material.dart';
 
 // Formata uma data como dd/mm/aaaa.
@@ -43,4 +44,10 @@ Color priorityColor(String priority) {
     default: // 'Low'
       return Colors.green;
   }
+}
+
+// Mostra um local como "38.7223, -9.1393" (latitude, longitude)
+String formatLocation(GeoPoint location) {
+  return '${location.latitude.toStringAsFixed(4)}, '
+      '${location.longitude.toStringAsFixed(4)}';
 }

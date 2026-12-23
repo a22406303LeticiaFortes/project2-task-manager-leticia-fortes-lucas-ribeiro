@@ -26,4 +26,9 @@ class AppConstants {
   // Cache das respostas da API e tempo máximo de espera por um pedido
   static const Duration apiCacheDuration = Duration(minutes: 30);
   static const Duration apiTimeout = Duration(seconds: 10);
+
+  // Lembretes por localização: distância (em metros) a que a tarefa
+  // conta como "perto" e de quantos em quantos metros o GPS avisa
+  static const double locationRadius = 200;
+  static const int locationDistanceFilter = 25;
 }

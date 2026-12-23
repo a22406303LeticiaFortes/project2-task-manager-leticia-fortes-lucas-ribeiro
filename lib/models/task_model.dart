@@ -29,6 +29,13 @@ class Task {
   final bool isOutdoor; // Tarefa ao ar livre -> usa a previsão do tempo
   // Previsão guardada na tarefa (campo "weather: object" do enunciado)
   final Map<String, dynamic>? weather;
+  // Local da tarefa (campo "location: geopoint" do enunciado): usado nos
+  // lembretes por localização. null = tarefa sem local
+  final GeoPoint? location;
+  // TAREFAS COLABORATIVAS: dono da tarefa e emails com quem foi partilhada
+  final String? ownerId;
+  final String? ownerEmail;
+  final List<String> sharedWith;
 
   // Opções fixas usadas nos dropdowns do formulário e nos filtros.
   // "static const" = pertencem à classe (não a cada tarefa) e não mudam.
@@ -58,7 +65,14 @@ class Task {
     this.attachments = const [],
     this.isOutdoor = false,
     this.weather,
+    this.location,
+    this.ownerId,
+    this.ownerEmail,
+    this.sharedWith = const [],
   });
+
+  // A tarefa está partilhada com alguém?
+  bool get isShared => sharedWith.isNotEmpty;
 
   // Progresso das subtarefas, ex.: 2 de 3 feitas
   int get doneSubtasks => subtasks.where((s) => s.done).length;
@@ -97,6 +111,11 @@ class Task {
       weather: data['weather'] != null
           ? Map<String, dynamic>.from(data['weather'] as Map)
           : null,
+      // O Firestore devolve o geopoint já como GeoPoint
+      location: data['location'] as GeoPoint?,
+      ownerId: data['ownerId'],
+      ownerEmail: data['ownerEmail'],
+      sharedWith: List<String>.from(data['sharedWith'] ?? []),
     );
   }
 
@@ -109,6 +128,7 @@ class Task {
     List<Subtask>? subtasks,
     List<String>? attachments,
     Map<String, dynamic>? weather,
+    List<String>? sharedWith,
   }) {
     return Task(
       id: id,
@@ -125,6 +145,10 @@ class Task {
       attachments: attachments ?? this.attachments,
       isOutdoor: isOutdoor,
       weather: weather ?? this.weather,
+      location: location,
+      ownerId: ownerId,
+      ownerEmail: ownerEmail,
+      sharedWith: sharedWith ?? this.sharedWith,
     );
   }
 
@@ -149,6 +173,10 @@ class Task {
       'attachments': attachments, // Array de URLs do Storage
       'outdoor': isOutdoor,
       'weather': weather, // null se não for ao ar livre
+      'location': location, // GeoPoint ou null
+      'ownerId': ownerId,
+      'ownerEmail': ownerEmail,
+      'sharedWith': sharedWith, // Emails com quem a tarefa está partilhada
     };
   }
 

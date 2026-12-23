@@ -6,6 +6,7 @@
 // Evita duplicar código entre dois ecrãs quase iguais.
 // ============================================================================
 
+import 'package:cloud_firestore/cloud_firestore.dart' show GeoPoint;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -13,6 +14,7 @@ import '../../models/subtask_model.dart';
 import '../../models/task_model.dart';
 import '../../providers/data_provider.dart';
 import '../../providers/weather_provider.dart';
+import '../../services/location_service.dart';
 import '../../utils/app_exception.dart';
 import '../../utils/helpers.dart';
 import '../../widgets/common/dialogs.dart';
@@ -45,6 +47,8 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
   String? _projectId; // null = sem projeto
   List<Subtask> _subtasks = []; // Subtarefas da tarefa
   bool _isOutdoor = false; // Tarefa ao ar livre -> usa a previsão do tempo
+  GeoPoint? _location; // Local da tarefa (lembrete por localização)
+  bool _isLocating = false; // true enquanto o GPS procura a posição
   bool _isSaving = false; // true enquanto grava -> desativa botões
 
   // Getter de conveniência para saber em que modo estamos
@@ -65,6 +69,7 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
       _projectId = task.projectId;
       _subtasks = List.of(task.subtasks); // Cópia para poder alterar
       _isOutdoor = task.isOutdoor;
+      _location = task.location;
     }
   }
 
@@ -136,6 +141,24 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
     setState(() => _reminderAt = reminder);
   }
 
+  // Guarda a localização ATUAL como local da tarefa (GPS)
+  Future<void> _useCurrentLocation() async {
+    setState(() => _isLocating = true);
+    try {
+      final position = await LocationService().getCurrentPosition();
+      if (!mounted) return;
+      setState(
+        () => _location = GeoPoint(position.latitude, position.longitude),
+      );
+    } on AppException catch (e) {
+      if (mounted) showErrorDialog(context, e.message);
+    } catch (e) {
+      if (mounted) showErrorDialog(context, 'Could not get your location.');
+    } finally {
+      if (mounted) setState(() => _isLocating = false);
+    }
+  }
+
   // Acrescenta uma subtarefa à lista (ainda não grava: só no "Save")
   void _addSubtask() {
     final title = _subtaskController.text.trim();
@@ -205,6 +228,11 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
           ? weatherProvider.snapshotFor(_dueDate!) ??
                 widget.task?.weather
           : null,
+      location: _location,
+      // Partilha: ao editar mantém o dono e os emails da partilha
+      ownerId: widget.task?.ownerId,
+      ownerEmail: widget.task?.ownerEmail,
+      sharedWith: widget.task?.sharedWith ?? const [],
     );
 
     try {
@@ -212,6 +240,9 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
       final bool synced = _isEditing
           ? await dataProvider.updateTask(task)
           : await dataProvider.addTask(task);
+
+      // Tarefa com local -> começa a vigiar a posição (se ainda não estava)
+      if (_location != null) dataProvider.startLocationReminders();
 
       // Depois de um await o ecrã pode já ter sido fechado.
       // mounted garante que ainda podemos usar o context.
@@ -334,6 +365,40 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
                       icon: Icon(Icons.close),
                       tooltip: 'Remove reminder',
                       onPressed: () => setState(() => _reminderAt = null),
+                    ),
+                ],
+              ),
+              SizedBox(height: 16),
+
+              // ---------- Local (lembrete por localização, opcional) ----------
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _isLocating ? null : _useCurrentLocation,
+                      icon: _isLocating
+                          ? SizedBox(
+                              height: 18,
+                              width: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Icon(Icons.location_on),
+                      label: Text(
+                        _location == null
+                            ? 'Add current location'
+                            : 'Location: ${formatLocation(_location!)}',
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        padding: EdgeInsets.symmetric(vertical: 16),
+                      ),
+                    ),
+                  ),
+                  // Botão para tirar o local
+                  if (_location != null)
+                    IconButton(
+                      icon: Icon(Icons.close),
+                      tooltip: 'Remove location',
+                      onPressed: () => setState(() => _location = null),
                     ),
                 ],
               ),

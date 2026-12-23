@@ -11,14 +11,17 @@
 import 'dart:async'; // Para StreamSubscription
 
 import 'package:flutter/foundation.dart'; // Contém ChangeNotifier
+import 'package:geolocator/geolocator.dart' show Position;
 import 'package:image_picker/image_picker.dart' show ImageSource;
 
 import '../models/project_model.dart';
 import '../models/task_model.dart';
 import '../services/firestore_service.dart';
+import '../services/location_service.dart';
 import '../services/notification_service.dart';
 import '../services/native_service.dart';
 import '../services/storage_service.dart';
+import '../utils/app_exception.dart';
 import '../utils/constants.dart';
 
 // ChangeNotifier permite avisar os widgets (notifyListeners) quando o estado
@@ -29,6 +32,7 @@ class DataProvider extends ChangeNotifier {
   final NotificationService _notifications = NotificationService.instance;
   final StorageService _storage = StorageService();
   final NativeService _native = NativeService();
+  final LocationService _location = LocationService();
 
   // Opções do filtro de estado mostradas como ChoiceChips na lista
   static const List<String> filters = ['All', 'Pending', 'Completed'];
@@ -38,6 +42,7 @@ class DataProvider extends ChangeNotifier {
 
   // ---------- Estado privado ----------
   String? _userId; // UID do utilizador com login (null = ninguém)
+  String? _userEmail; // Email do utilizador (tarefas partilhadas)
   String _filter = 'All';
   String _category = allCategories;
   String? _projectId; // Filtro por projeto (null = todos os projetos)
@@ -49,6 +54,16 @@ class DataProvider extends ChangeNotifier {
   List<Project> _projects = [];
   StreamSubscription<List<Project>>? _projectsSubscription;
 
+  // TAREFAS COLABORATIVAS: tarefas que outros partilharam comigo
+  Stream<List<Task>> _sharedTasksStream = const Stream.empty();
+
+  // LEMBRETES POR LOCALIZAÇÃO
+  StreamSubscription<List<Task>>? _locationTasksSubscription;
+  StreamSubscription<Position>? _positionSubscription;
+  List<Task> _locationTasks = []; // Tarefas pendentes que têm local
+  Position? _lastPosition; // Última posição recebida do GPS
+  final Set<String> _nearTaskIds = {}; // Tarefas de que já estamos perto
+
   // ---------- Getters públicos (só leitura) ----------
   // A UI lê o estado mas só o altera através dos métodos abaixo
   // (encapsulamento).
@@ -59,6 +74,8 @@ class DataProvider extends ChangeNotifier {
   double? get uploadProgress => _uploadProgress;
   List<Project> get projects => _projects;
   Stream<List<Task>> get tasksStream => _tasksStream;
+  Stream<List<Task>> get sharedTasksStream => _sharedTasksStream;
+  String? get userEmail => _userEmail;
 
   // Procura um projeto pelo id (null se não existir)
   Project? projectById(String? id) {
@@ -71,9 +88,16 @@ class DataProvider extends ChangeNotifier {
   // Chamado pelo main.dart (ChangeNotifierProxyProvider) sempre que o
   // AuthProvider muda. Se mudou de utilizador, começa uma stream nova
   // com as tarefas dele e repõe os filtros.
-  void setUser(String? userId) {
+  void setUser(String? userId, {String? email}) {
     if (userId == _userId) return;
     _userId = userId;
+    // Emails guardados sempre em minúsculas (para comparar sem erros)
+    _userEmail = email?.toLowerCase();
+    _sharedTasksStream = _userEmail == null
+        ? const Stream.empty()
+        : _service.getSharedTasks(_userEmail!);
+    _stopLocationReminders();
+    if (userId != null) startLocationReminders();
     _filter = 'All';
     _category = allCategories;
     _projectId = null;
@@ -275,6 +299,88 @@ class DataProvider extends ChangeNotifier {
   Future<Task> toggleSubtask(Task task, String subtaskId) =>
       _service.toggleSubtask(_userId!, task.id, subtaskId);
 
+  // ---------- Tarefas colaborativas ----------
+  // Partilha a tarefa com outro utilizador (pelo email da conta dele)
+  Future<bool> shareTask(Task task, String email) {
+    final target = email.trim().toLowerCase();
+    if (target == _userEmail) {
+      throw AppException('You cannot share a task with yourself.');
+    }
+    if (task.sharedWith.contains(target)) {
+      throw AppException('This task is already shared with $target.');
+    }
+    return _service.shareTask(_userId!, _userEmail ?? '', task.id, target);
+  }
+
+  Future<bool> unshareTask(Task task, String email) =>
+      _service.unshareTask(_userId!, task.id, email);
+
+  // Concluir/reabrir uma tarefa que partilharam comigo
+  Future<bool> toggleSharedComplete(Task task) =>
+      _service.toggleSharedComplete(task);
+
+  // ---------- Lembretes por localização ----------
+  // Ouve (1) as tarefas pendentes com local e (2) a posição do GPS.
+  // Quando o utilizador CHEGA perto (< locationRadius) de uma tarefa,
+  // mostra uma notificação local. Só funciona com a app aberta e se a
+  // autorização da localização já tiver sido dada (ao escolher o local
+  // de uma tarefa).
+  Future<void> startLocationReminders() async {
+    final userId = _userId;
+    if (userId == null) return;
+    if (!await _location.hasPermission()) return;
+
+    _locationTasksSubscription ??= _service
+        .getTasks(userId, isCompleted: false, limit: 100)
+        .listen((tasks) {
+          _locationTasks = tasks.where((t) => t.location != null).toList();
+          // Tarefa nova criada AQUI não deve gerar logo um aviso
+          _checkNearbyTasks(notify: false);
+        }, onError: (_) {});
+
+    _positionSubscription ??= _location.positionStream().listen((position) {
+      _lastPosition = position;
+      _checkNearbyTasks(notify: true);
+    }, onError: (_) {});
+  }
+
+  void _stopLocationReminders() {
+    _locationTasksSubscription?.cancel();
+    _positionSubscription?.cancel();
+    _locationTasksSubscription = null;
+    _positionSubscription = null;
+    _locationTasks = [];
+    _lastPosition = null;
+    _nearTaskIds.clear();
+  }
+
+  // Vê de que tarefas estamos perto. Avisa só das que ficaram perto
+  // AGORA (não repete o aviso enquanto o utilizador lá estiver).
+  void _checkNearbyTasks({required bool notify}) {
+    final position = _lastPosition;
+    if (position == null) return;
+    final nearNow = <String>{};
+    for (final task in _locationTasks) {
+      final distance = _location.distanceBetween(
+        position.latitude,
+        position.longitude,
+        task.location!.latitude,
+        task.location!.longitude,
+      );
+      if (distance <= AppConstants.locationRadius) {
+        nearNow.add(task.id);
+        if (notify && !_nearTaskIds.contains(task.id)) {
+          _notifications
+              .showNow('You are near a task', task.title)
+              .catchError((_) {});
+        }
+      }
+    }
+    _nearTaskIds
+      ..clear()
+      ..addAll(nearNow);
+  }
+
   // ---------- Projetos ----------
   Future<bool> addProject(Project project) =>
       _service.addProject(_userId!, project);
@@ -288,6 +394,7 @@ class DataProvider extends ChangeNotifier {
   @override
   void dispose() {
     _projectsSubscription?.cancel();
+    _stopLocationReminders();
     super.dispose();
   }
 }
