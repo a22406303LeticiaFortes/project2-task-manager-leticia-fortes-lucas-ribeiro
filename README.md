@@ -19,7 +19,7 @@ A integração com a API Open-Meteo vai além de mostrar o tempo: nas tarefas ao
 
 Por fim, há um ecrã de definições com modo escuro, a pesquisa de tarefas pelo título, a paginação da lista e o pull-to-refresh.
 
-**🎥 Vídeo de demonstração:** [LINK DO VÍDEO](https://)
+**🎥 Vídeo de demonstração:** [Ver vídeo no YouTube](https://youtu.be/7CABOv4ohtg)[](**🎥 Vídeo de demonstração:** [Ver vídeo no YouTube](https://youtu.be/7CABOv4ohtg))
 
 ### Screenshots
 
