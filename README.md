@@ -35,6 +35,9 @@ Por fim, há um ecrã de definições com modo escuro, a pesquisa de tarefas pel
 |---|---|---|
 | ![Projetos](docs/screenshots/07_projects.png) | ![Perfil](docs/screenshots/08_profile.png) | ![Definições](docs/screenshots/09_settings_dark.png) |
 
+| Partilha e localização |
+|---|
+| ![Partilha e localização](docs/screenshots/10_shared_location.png) |
 ---
 
 ## Section 2: Features
@@ -47,6 +50,8 @@ Por fim, há um ecrã de definições com modo escuro, a pesquisa de tarefas pel
 - **Subtarefas:** dividir uma tarefa em passos, com barra de progresso (transação no Firestore)
 - **Anexos:** várias imagens por tarefa, com barra de progresso durante o envio
 - **Lembretes:** notificação agendada para a data e hora escolhidas
+- **Lembretes por localização:** guardar o local atual numa tarefa (GPS) e receber uma notificação quando o utilizador chega a menos de 200 m de uma tarefa pendente (com a app aberta)
+- **Tarefas colaborativas:** partilhar uma tarefa com outro utilizador pelo email; quem a recebe vê-a em **Shared with me** e pode marcá-la como concluída; o dono pode deixar de partilhar
 - **Filtros, pesquisa e paginação:** por estado (todas, pendentes, concluídas), categoria e projeto; pesquisa pelo início do título; botão "Load more"; pull-to-refresh
 - **Tempo:** cartão do tempo, melhor hora para tarefas ao ar livre, aviso de mau tempo e reagendamento
 - **Definições:** modo escuro (System/Light/Dark), cidade do tempo e notificação de teste, guardados no Firestore
@@ -57,6 +62,7 @@ Por fim, há um ecrã de definições com modo escuro, a pesquisa de tarefas pel
 |---|---|---|
 | **A – Câmara e galeria** | `image_picker` (tirar foto ou escolher da galeria, com compressão) | Foto de perfil e anexos das tarefas |
 | **E – Notificações** | `flutter_local_notifications` + `timezone` (lembretes agendados) e `firebase_messaging` (push) | Lembretes das tarefas e mensagens do Firebase |
+| **Extra – GPS** | `geolocator` (localização atual, posição em tempo real e distância) | Local das tarefas e lembretes por localização |
 
 ### Integração com a API
 A app usa **3 endpoints da Open-Meteo** (gratuita e sem chave de API):
@@ -189,13 +195,17 @@ users/{userId}
   │     - attachments (array de URLs do Storage)
   │     - subtasks (array), reminderAt
   │     - outdoor, weather (object, opcional)
+  │     - location (geopoint, opcional)
+  │     - ownerId, ownerEmail, sharedWith (array de emails)
   │     - createdAt
   ├── projects/{projectId}
   │     - name, color
   └── settings/preferences
         - themeMode, city, latitude, longitude
 ```
-Consultas usadas: `where` (estado e pesquisa pelo título), `orderBy` (data limite), `limit` (paginação), escrita em lote (apagar um projeto) e transação (subtarefas).
+Consultas usadas: `where` (estado e pesquisa pelo título), `orderBy` (data limite), `limit` (paginação), escrita em lote (apagar um projeto), transação (subtarefas) e `collectionGroup('tasks')` com `arrayContains` (tarefas partilhadas comigo).
+
+As tarefas partilhadas continuam na subcoleção do dono (`users/{dono}/tasks/{taskId}`); o email de quem as recebe fica no array `sharedWith`.
 
 ### Storage
 ```
@@ -207,6 +217,7 @@ Ao apagar uma tarefa, a pasta dela no Storage também é apagada. Ao remover um 
 
 ### Regras de segurança
 - **Firestore:** cada utilizador só lê e escreve em `users/{o seu uid}/…`. As tarefas são validadas (título com 3 a 200 caracteres, prioridade `low`/`medium`/`high`, `dueDate` do tipo timestamp, `completed` booleano) e os projetos também (nome com 1 a 50 caracteres). Tudo o resto está bloqueado.
+- **Tarefas partilhadas:** quem tem o seu email no `sharedWith` de uma tarefa pode lê-la e só pode alterar o campo `completed`.
 - **Storage:** só o dono vê, envia e apaga ficheiros da sua pasta `users/{uid}/`. Só são aceites imagens com menos de 5 MB.
 
 As regras estão em `firebase_rules/firestore.rules` e `firebase_rules/storage.rules` e foram publicadas na consola do Firebase.
@@ -279,9 +290,10 @@ As regras estão em `firebase_rules/firestore.rules` e `firebase_rules/storage.r
 | flutter_local_notifications | 23.2.0 |
 | timezone | 0.11.2 |
 | shared_preferences | 2.5.6 |
+| geolocator | 14.0.1 |
 
 **Serviços do Firebase:** Authentication, Cloud Firestore, Storage e Cloud Messaging.
-**Funcionalidades nativas:** câmara e galeria; notificações locais, agendadas e push.
+**Funcionalidades nativas:** câmara e galeria; notificações locais, agendadas e push; GPS.
 
 ---
 
@@ -295,6 +307,8 @@ As regras estão em `firebase_rules/firestore.rules` e `firebase_rules/storage.r
 | Ficheiros órfãos no Storage | Ao apagar uma tarefa, apagamos também a pasta dela no Storage. Ao remover um anexo, apagamos o ficheiro |
 | `setState` que devolvia um `Future` na pesquisa de cidades | Trocámos a seta (`=>`) por chavetas, para o `setState` só guardar o `Future` |
 | Usar o `context` depois de um `await` | Passámos a ler os providers antes dos `await`, e o `flutter analyze` deixou de mostrar avisos |
+| Ler tarefas de outros utilizadores sem abrir os dados de todos | Usámos `collectionGroup('tasks')` com `arrayContains` no `sharedWith` e uma regra que só deixa ler as tarefas onde está o email de quem pede |
+| Não repetir o aviso de localização | Guardamos as tarefas de que o utilizador já está perto e só avisamos quando ele **chega** perto de uma tarefa nova |
 | Não publicar as chaves do Firebase | Os ficheiros de configuração estão no `.gitignore` e foram partilhados entre nós de forma privada |
 
 **O que aprendemos:** organizar uma app em camadas (services, providers, screens, widgets), proteger os dados com regras de segurança, trabalhar com funcionalidades do dispositivo e usar uma API como parte do funcionamento da app, e não só para mostrar informação.
@@ -304,8 +318,9 @@ As regras estão em `firebase_rules/firestore.rules` e `firebase_rules/storage.r
 ## Section 9: Future Enhancements
 
 ### Com mais tempo, acrescentaríamos
-- **Lembretes por localização:** avisar quando o utilizador está perto do local da tarefa (GPS)
-- **Tarefas colaborativas:** partilhar tarefas e projetos com outros utilizadores
+- **Lembretes por localização em segundo plano:** avisar mesmo com a app fechada (geofencing)
+- **Mapa:** escolher o local da tarefa num mapa
+- **Partilhar projetos:** partilhar um projeto inteiro e deixar quem recebe editar as tarefas
 - **Ações nas notificações:** por exemplo, "Marcar como concluída" diretamente na notificação
 - **Várias línguas:** português e inglês, com seletor nas definições
 - **Pesquisa avançada:** pesquisa em todo o texto, histórico e sugestões
@@ -313,6 +328,8 @@ As regras estão em `firebase_rules/firestore.rules` e `firebase_rules/storage.r
 ### Limitações conhecidas
 - A pesquisa encontra tarefas pelo **início** do título.
 - A previsão do tempo só cobre os **próximos 7 dias**.
+- Os lembretes por localização só funcionam com a **app aberta**.
+- Quem recebe uma tarefa partilhada só a pode **concluir**, não a pode editar.
 - A app foi testada apenas em **Android**.
 
 ---
