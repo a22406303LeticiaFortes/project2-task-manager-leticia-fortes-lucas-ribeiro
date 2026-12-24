@@ -37,8 +37,7 @@ Por fim, há um ecrã de definições com modo escuro, a pesquisa de tarefas pel
 
 | Partilha e localização |
 |---|
-| ![Partilha e localização](docs/screenshots/10_shared_location.png) |
----
+| <img src="docs/screenshots/10_shared_location.png" alt="Partilha e localização" width="300"> |---
 
 ## Section 2: Features
 
