@@ -133,17 +133,42 @@ O `DataProvider` e o `SettingsProvider` dependem do utilizador com sessão (`Cha
 - **Exceções próprias:** `AppException` converte os erros do Firebase e da API em mensagens simples para o utilizador
 
 ### Diagrama
-```
-Screens / Widgets
-       │  context.watch / context.read
-       ▼
-Providers (Auth · Data · Settings · Weather)
-       │
-       ▼
-Services (Auth · Firestore · Storage · Api · Native · Notification)
-       │
-       ▼
-Firebase (Auth, Firestore, Storage, FCM) · Open-Meteo · Dispositivo
+```mermaid
+flowchart TD
+    UI["Screens / Widgets"]
+
+    subgraph Providers
+        AP[AuthProvider]
+        DP[DataProvider]
+        SP[SettingsProvider]
+        WP[WeatherProvider]
+    end
+
+    subgraph Services
+        AS[auth_service]
+        FS[firestore_service]
+        ST[storage_service]
+        API[api_service]
+        NA[native_service]
+        NO[notification_service]
+    end
+
+    FB[("Firebase<br/>Auth · Firestore · Storage · FCM")]
+    OM[("Open-Meteo")]
+    DEV[("Dispositivo<br/>câmara · galeria · notificações")]
+
+    UI -- "context.watch / context.read" --> Providers
+    AP -- uid --> DP
+    AP -- uid --> SP
+    SP -- cidade --> WP
+    Providers --> Services
+    AS --> FB
+    FS --> FB
+    ST --> FB
+    NO --> FB
+    NO --> DEV
+    NA --> DEV
+    API --> OM
 ```
 
 ---
