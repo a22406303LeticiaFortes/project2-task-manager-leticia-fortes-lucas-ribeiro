@@ -2,8 +2,8 @@
 // providers/data_provider.dart — GESTÃO DE ESTADO DAS TAREFAS
 // (DataProvider é o nome pedido no enunciado; no Project 1 era TaskProvider)
 // Guarda o estado partilhado pelos ecrãs (filtros + stream de tarefas) e faz
-// a ponte entre a UI e o FirestoreService.
-// Fluxo: UI -> DataProvider -> FirestoreService -> Firestore
+// a ponte entre a UI e o DataRepository.
+// Fluxo: UI -> DataProvider -> DataRepository -> FirestoreService -> Firestore
 // Sabe qual é o utilizador com login (setUser, chamado no main.dart) e só
 // mostra as tarefas DESSE utilizador.
 // ============================================================================
@@ -15,7 +15,7 @@ import 'package:image_picker/image_picker.dart' show ImageSource;
 
 import '../models/project_model.dart';
 import '../models/task_model.dart';
-import '../services/firestore_service.dart';
+import '../repositories/data_repository.dart';
 import '../services/notification_service.dart';
 import '../services/native_service.dart';
 import '../services/storage_service.dart';
@@ -25,7 +25,7 @@ import '../utils/constants.dart';
 // muda; os widgets que usam context.watch reconstroem-se automaticamente.
 class DataProvider extends ChangeNotifier {
   // Instância do serviço que fala com o Firestore ("_" = privado ao ficheiro)
-  final FirestoreService _service = FirestoreService();
+  final DataRepository _repository = DataRepository();
   final NotificationService _notifications = NotificationService.instance;
   final StorageService _storage = StorageService();
   final NativeService _native = NativeService();
@@ -91,7 +91,7 @@ class DataProvider extends ChangeNotifier {
     _projects = [];
     final userId = _userId;
     if (userId == null) return;
-    _projectsSubscription = _service.getProjects(userId).listen(
+    _projectsSubscription = _repository.getProjects(userId).listen(
           (projects) {
         _projects = projects;
         notifyListeners();
@@ -105,12 +105,12 @@ class DataProvider extends ChangeNotifier {
     final userId = _userId;
     if (userId == null) return const Stream.empty();
     if (_filter == 'Pending') {
-      return _service.getTasks(userId, isCompleted: false, limit: _limit);
+      return _repository.getTasks(userId, isCompleted: false, limit: _limit);
     }
     if (_filter == 'Completed') {
-      return _service.getTasks(userId, isCompleted: true, limit: _limit);
+      return _repository.getTasks(userId, isCompleted: true, limit: _limit);
     }
-    return _service.getTasks(userId, limit: _limit);
+    return _repository.getTasks(userId, limit: _limit);
   }
 
   // Muda o filtro de ESTADO e cria uma NOVA query no Firestore.
@@ -147,7 +147,7 @@ class DataProvider extends ChangeNotifier {
 
   // PESQUISA pelo início do título (query no Firestore)
   Future<List<Task>> searchItems(String query) =>
-      _service.searchItems(_userId!, query);
+      _repository.searchItems(_userId!, query);
 
   // Muda o filtro de PROJETO (também aplicado localmente)
   void setProject(String? projectId) {
@@ -179,13 +179,13 @@ class DataProvider extends ChangeNotifier {
   // Depois de gravar, agenda/atualiza/cancela o LEMBRETE da tarefa
   // (notificação local no dispositivo).
   Future<bool> addTask(Task task) async {
-    final synced = await _service.addTask(_userId!, task);
+    final synced = await _repository.addTask(_userId!, task);
     await _updateReminder(task);
     return synced;
   }
 
   Future<bool> updateTask(Task task) async {
-    final synced = await _service.updateTask(_userId!, task);
+    final synced = await _repository.updateTask(_userId!, task);
     await _updateReminder(task);
     return synced;
   }
@@ -198,13 +198,13 @@ class DataProvider extends ChangeNotifier {
     } catch (_) {
       // Sem internet: a tarefa é apagada na mesma
     }
-    final synced = await _service.deleteTask(_userId!, task.id);
+    final synced = await _repository.deleteTask(_userId!, task.id);
     await _cancelReminder(task);
     return synced;
   }
 
   Future<bool> toggleComplete(Task task) async {
-    final synced = await _service.toggleComplete(_userId!, task);
+    final synced = await _repository.toggleComplete(_userId!, task);
     // Concluída -> cancela o lembrete; reaberta -> volta a agendar
     await _updateReminder(task.copyWith(isCompleted: !task.isCompleted));
     return synced;
@@ -253,7 +253,7 @@ class DataProvider extends ChangeNotifier {
         },
       );
       if (url == null) return null;
-      await _service.addAttachment(_userId!, task.id, url);
+      await _repository.addAttachment(_userId!, task.id, url);
       return task.copyWith(attachments: [...task.attachments, url]);
     } finally {
       _uploadProgress = null;
@@ -263,7 +263,7 @@ class DataProvider extends ChangeNotifier {
 
   // Remove o anexo da tarefa E apaga o ficheiro do Storage (não fica órfão)
   Future<Task> removeAttachment(Task task, String url) async {
-    await _service.removeAttachment(_userId!, task.id, url);
+    await _repository.removeAttachment(_userId!, task.id, url);
     await _storage.deleteImageByUrl(url);
     return task.copyWith(
       attachments: task.attachments.where((u) => u != url).toList(),
@@ -273,16 +273,16 @@ class DataProvider extends ChangeNotifier {
   // Marca/desmarca uma subtarefa (transação no FirestoreService).
   // Devolve a tarefa atualizada para o ecrã de detalhe.
   Future<Task> toggleSubtask(Task task, String subtaskId) =>
-      _service.toggleSubtask(_userId!, task.id, subtaskId);
+      _repository.toggleSubtask(_userId!, task.id, subtaskId);
 
   // ---------- Projetos ----------
   Future<bool> addProject(Project project) =>
-      _service.addProject(_userId!, project);
+      _repository.addProject(_userId!, project);
 
   Future<bool> deleteProject(String projectId) {
     // Se o filtro estava neste projeto, volta a mostrar todos
     if (_projectId == projectId) setProject(null);
-    return _service.deleteProject(_userId!, projectId);
+    return _repository.deleteProject(_userId!, projectId);
   }
 
   @override

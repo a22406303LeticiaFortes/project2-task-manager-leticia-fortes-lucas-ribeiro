@@ -87,6 +87,9 @@ lib/
 │   ├── subtask_model.dart
 │   ├── user_model.dart
 │   └── api_model.dart        # Modelos das respostas da Open-Meteo
+├── repositories/             # Camada de dados entre os providers e os services
+│   ├── auth_repository.dart  # Conta (Auth) + perfil users/{uid} (Firestore)
+│   └── data_repository.dart  # Tarefas, anexos e projetos (Firestore)
 ├── services/                 # Comunicação com o exterior (sem interface)
 │   ├── auth_service.dart
 │   ├── firestore_service.dart
@@ -127,7 +130,7 @@ Usamos **Provider** com 4 providers:
 O `DataProvider` e o `SettingsProvider` dependem do utilizador com sessão (`ChangeNotifierProxyProvider` a partir do `AuthProvider`), e o `WeatherProvider` recebe a cidade do `SettingsProvider`. O `AuthWrapper` usa um `StreamBuilder` sobre `authStateChanges` para mostrar o login ou a lista.
 
 ### Padrões de design
-- **Separação em camadas:** os ecrãs só falam com os providers, os providers só falam com os services, e só os services falam com o Firebase e a API
+- **Separação em camadas:** os ecrãs só falam com os providers; o `AuthProvider` e o `DataProvider` pedem os dados aos repositórios (`AuthRepository`, `DataRepository`), que usam os services; e só os services falam com o Firebase e a API
 - **Widgets reutilizáveis:** recebem os dados por parâmetros e avisam o ecrã por callbacks
 - **Singleton:** `NotificationService.instance`
 - **Exceções próprias:** `AppException` converte os erros do Firebase e da API em mensagens simples para o utilizador
@@ -142,6 +145,11 @@ flowchart TD
         DP[DataProvider]
         SP[SettingsProvider]
         WP[WeatherProvider]
+    end
+
+    subgraph Repositories
+        AR[AuthRepository]
+        DR[DataRepository]
     end
 
     subgraph Services
@@ -161,7 +169,14 @@ flowchart TD
     AP -- uid --> DP
     AP -- uid --> SP
     SP -- cidade --> WP
-    Providers --> Services
+    AP --> AR
+    DP --> DR
+    AR --> AS & FS
+    DR --> FS
+    AP --> ST & NA
+    DP --> ST & NA & NO
+    SP --> FS
+    WP --> API
     AS --> FB
     FS --> FB
     ST --> FB

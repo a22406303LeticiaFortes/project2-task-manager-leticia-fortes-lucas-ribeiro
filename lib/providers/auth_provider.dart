@@ -2,7 +2,7 @@
 // providers/auth_provider.dart — ESTADO DA AUTENTICAÇÃO
 // Guarda o utilizador atual e se há um pedido a decorrer (isLoading).
 // Os ecrãs usam context.read/watch<AuthProvider>() em vez de chamar o
-// AuthService diretamente.
+// Firebase diretamente. Os dados da conta e do perfil vêm do AuthRepository.
 // Depois de cada login, cria o perfil em users/{uid} no Firestore
 // (só da primeira vez).
 // Também guarda o token FCM (push) no users/{uid}, a cada login.
@@ -15,15 +15,13 @@ import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart' show ImageSource;
 
 import '../models/user_model.dart';
-import '../services/auth_service.dart';
-import '../services/firestore_service.dart';
+import '../repositories/auth_repository.dart';
 import '../services/native_service.dart';
 import '../services/notification_service.dart';
 import '../services/storage_service.dart';
 
 class AuthProvider extends ChangeNotifier {
-  final AuthService _authService = AuthService();
-  final FirestoreService _firestoreService = FirestoreService();
+  final AuthRepository _authRepository = AuthRepository();
   final StorageService _storageService = StorageService();
   final NativeService _nativeService = NativeService();
 
@@ -33,11 +31,11 @@ class AuthProvider extends ChangeNotifier {
   double? _uploadProgress; // null = sem upload a decorrer; 0.0 a 1.0
 
   AuthProvider() {
-    _user = _authService.currentUser;
+    _user = _authRepository.currentUser;
     // Sessão guardada (a app abriu já com login): atualiza o token FCM
     if (_user != null) _saveFcmToken(_user!.uid);
     // Sempre que o utilizador muda (login, logout, nome), atualiza os ecrãs
-    _subscription = _authService.userChanges.listen((user) {
+    _subscription = _authRepository.userChanges.listen((user) {
       _user = user;
       notifyListeners();
     });
@@ -59,47 +57,47 @@ class AuthProvider extends ChangeNotifier {
   }
 
   // Usado pelo AuthWrapper (main.dart) para decidir que ecrã mostrar
-  Stream<User?> get authStateChanges => _authService.authStateChanges;
+  Stream<User?> get authStateChanges => _authRepository.authStateChanges;
 
   Future<void> signIn(String email, String password) {
     return _run(() async {
-      await _authService.signInWithEmail(email, password);
+      await _authRepository.signInWithEmail(email, password);
       await _createProfile();
     });
   }
 
   Future<void> signUp(String name, String email, String password) {
     return _run(() async {
-      await _authService.signUpWithEmail(email, password, displayName: name);
+      await _authRepository.signUpWithEmail(email, password, displayName: name);
       await _createProfile(displayName: name);
     });
   }
 
   Future<void> signInWithGoogle() {
     return _run(() async {
-      final credential = await _authService.signInWithGoogle();
+      final credential = await _authRepository.signInWithGoogle();
       // null = o utilizador fechou a janela do Google
       if (credential != null) await _createProfile();
     });
   }
 
   Future<void> sendPasswordReset(String email) {
-    return _run(() => _authService.sendPasswordReset(email));
+    return _run(() => _authRepository.sendPasswordReset(email));
   }
 
-  Future<void> sendEmailVerification() => _authService.sendEmailVerification();
+  Future<void> sendEmailVerification() => _authRepository.sendEmailVerification();
 
   // Recarrega o utilizador e avisa os ecrãs (ex.: email já verificado)
   Future<void> reloadUser() async {
-    await _authService.reloadUser();
-    _user = _authService.currentUser;
+    await _authRepository.reloadUser();
+    _user = _authRepository.currentUser;
     notifyListeners();
   }
 
   // Ao sair, cancela os lembretes (não aparecem ao próximo utilizador)
   Future<void> signOut() async {
     await NotificationService.instance.cancelAll();
-    await _authService.signOut();
+    await _authRepository.signOut();
   }
 
   // ---------- FOTO DE PERFIL ----------
@@ -107,7 +105,7 @@ class AuthProvider extends ChangeNotifier {
   // 3. guarda o URL no Firebase Auth e no Firestore (users/{uid})
   // Devolve false se o utilizador cancelar a escolha da imagem.
   Future<bool> changeProfilePhoto(ImageSource source) async {
-    final user = _authService.currentUser;
+    final user = _authRepository.currentUser;
     if (user == null) return false;
 
     final file = await _nativeService.pickImage(source);
@@ -125,8 +123,7 @@ class AuthProvider extends ChangeNotifier {
         },
       );
       if (url == null) return false;
-      await _authService.updatePhotoUrl(url);
-      await _firestoreService.updateUserPhoto(user.uid, url);
+      await _authRepository.updatePhoto(user.uid, url);
       return true;
     } finally {
       _uploadProgress = null;
@@ -136,19 +133,18 @@ class AuthProvider extends ChangeNotifier {
 
   // Remove a foto: apaga o ficheiro do Storage e limpa o URL
   Future<void> removeProfilePhoto() async {
-    final user = _authService.currentUser;
+    final user = _authRepository.currentUser;
     if (user == null) return;
     await _storageService.deleteImage(StorageService.avatarPath(user.uid));
-    await _authService.updatePhotoUrl(null);
-    await _firestoreService.updateUserPhoto(user.uid, '');
+    await _authRepository.updatePhoto(user.uid, null);
   }
 
   // Cria o documento users/{uid} da primeira vez que o utilizador entra
   Future<void> _createProfile({String? displayName}) async {
-    final user = _authService.currentUser;
+    final user = _authRepository.currentUser;
     if (user == null) return;
     try {
-      await _firestoreService.createUserProfileIfNeeded(
+      await _authRepository.createUserProfileIfNeeded(
         UserModel(
           uid: user.uid,
           email: user.email ?? '',
@@ -172,7 +168,7 @@ class AuthProvider extends ChangeNotifier {
     final token = await NotificationService.instance.getToken();
     if (token == null) return;
     try {
-      await _firestoreService.saveFcmToken(uid, token);
+      await _authRepository.saveFcmToken(uid, token);
     } catch (_) {
       // Sem internet: tenta outra vez no próximo login
     }
