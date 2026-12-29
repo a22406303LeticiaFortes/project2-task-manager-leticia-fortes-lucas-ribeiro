@@ -161,30 +161,18 @@ flowchart TD
         NO[notification_service]
     end
 
-    FB[("Firebase<br/>Auth · Firestore · Storage · FCM")]
-    OM[("Open-Meteo")]
-    DEV[("Dispositivo<br/>câmara · galeria · notificações")]
+    EXT[("Firebase · Open-Meteo · Dispositivo")]
 
     UI -- "context.watch / context.read" --> Providers
     AP -- uid --> DP
     AP -- uid --> SP
     SP -- cidade --> WP
-    AP --> AR
-    DP --> DR
-    AR --> AS & FS
-    DR --> FS
-    AP --> ST & NA
-    DP --> ST & NA & NO
-    SP --> FS
-    WP --> API
-    AS --> FB
-    FS --> FB
-    ST --> FB
-    NO --> FB
-    NO --> DEV
-    NA --> DEV
-    API --> OM
+    Providers --> Repositories
+    Repositories --> Services
+    Services --> EXT
 ```
+
+O `SettingsProvider` e o `WeatherProvider` não têm repositório: usam o `firestore_service` e o `api_service` diretamente. O `AuthProvider` e o `DataProvider` também usam diretamente o `storage_service`, o `native_service` e o `notification_service` (fotos, câmara e lembretes).
 
 ---
 
